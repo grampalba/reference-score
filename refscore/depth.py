@@ -17,7 +17,8 @@ def guess(*pics):
         import torch
         from transformers import AutoImageProcessor, AutoModelForDepthEstimation
     except ImportError: raise SystemExit('奥行きの検査には、追加の部品が要る: python -m pip install -r requirements-depth.txt')
-    ready = AutoImageProcessor.from_pretrained(MODEL, revision=VERSION); net = AutoModelForDepthEstimation.from_pretrained(MODEL, revision=VERSION).eval(); out = []
+    # だれでも取れるモデルなので、ログイン情報は使わない（期限の切れたログインが残っていると、取れなくなるため）
+    ready = AutoImageProcessor.from_pretrained(MODEL, revision=VERSION, token=False); net = AutoModelForDepthEstimation.from_pretrained(MODEL, revision=VERSION, token=False).eval(); out = []
     for a in pics:
         im = Image.fromarray((np.asarray(a) * 255).round().astype('u1'))
         with torch.inference_mode(): d = net(**ready(images=im, return_tensors='pt')).predicted_depth[0].numpy()
