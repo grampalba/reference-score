@@ -42,6 +42,7 @@ def settle(out, rows, shots, files, note, off):
     """いまの版を比べて、良くなっていれば out/best/ に残す。良い版は、見本・向き・囲んだ場所の組み合わせごとに、別々に持つ。off は、絵全体の位置がずれているか"""
     files = list(dict.fromkeys(str(Path(f).resolve()) for f in files)); now = mark(rows); old = boxes(out); same = next(((p, b) for p, b in old if mark(b['rows']) == now), None); wide = next((b for _, b in old if mark(b['rows']) > now), None)
     hold = lambda *why: dict(state='保留', why=list(why), down=[], box=same and same[0].name)
+    if all(r[k] is None for r in rows for k in ('shape', 'color')): return hold('点が1つも出ていない。範囲と、選んだ色を見直す')
     if all(r[k] in (None, 100) for r in rows for k in ('shape', 'color')): return hold('見本と同じ絵を測ったので、いちばん良い版としては残さない')
     if off: return hold('絵全体の位置がずれている。先に位置を直す')
     if not same and wide: return hold(f"いちばん良い版より、測った向きや場所が少ない（良い版: {'、'.join(views(wide['rows']))}）。同じ組み合わせで測る")
@@ -84,8 +85,8 @@ def back(out, files, box=None):
     want = [Path(f).resolve() for f in dict.fromkeys(files)]; have = {p.name: (p, b) for p, b in boxes(out) if b['files'] and box in (None, p.name) and {str(w) for w in want} <= {k['path'] for k in b['files']}}
     if not want or not have:
         can = [f"  {b['time']} {b['note']}: " + ' '.join('--file ' + shlex.quote(k['path']) for k in b['files']) for _, b in boxes(out) if b['files']]
-        raise SystemExit(('戻すファイルを --file で渡す' if not want else 'そのファイルを残した版がない') + '。何も変えていない。' + ('戻せる物:\n' + '\n'.join(can) if can else '点をつける時に --file で渡したファイルだけを戻せる'))
-    box, best = max(have.values(), key=lambda q: q[1]['at']); plan = [(box / next(k['copy'] for k in best['files'] if k['path'] == str(w)), w) for w in want]
+        raise SystemExit(('戻すファイルを --file で渡す' if not want else 'そのファイルを残した版がない') + '。何も変えていない。' + ('残してある物（この命令で戻すと、ここに書いた場所のファイルが置きかわる）:\n' + '\n'.join(can) if can else '点をつける時に --file で渡したファイルだけを戻せる'))
+    box, best = max(have.values(), key=lambda q: q[1].get('at', 0)); plan = [(box / next(k['copy'] for k in best['files'] if k['path'] == str(w)), w) for w in want]
     for src, w in plan:
         if not src.is_file() or src.resolve().parent != (box / 'files').resolve(): raise SystemExit(f'残したはずのコピーがない: {src}。何も変えていない')
         if w.exists() and not w.is_file(): raise SystemExit(f'ファイルではない物に変わっている: {w}。何も変えていない')

@@ -99,6 +99,12 @@ class Keep(unittest.TestCase):
             self.assertNotEqual(run('samples/ref.jpg', 'samples/after.jpg', '--file', str(t)).returncode, 0)
             (t / 'r/history.json').unlink(); (t / 'r/over/list.json').write_text('{'); q = run('samples/ref.jpg', 'samples/after.jpg'); self.assertEqual(q.returncode, 0, q.stderr)      # 1回目が途中で止まった後や、記録がこわれた後でも使える
 
+    def test_never_points_back_to_the_folder_it_was_copied_from(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t); (t / 'v1').mkdir(); run = lambda d, shot: subprocess.run([sys.executable, str(ROOT / 'score.py'), str(ROOT / 'samples/ref.jpg'), str(ROOT / f'samples/{shot}.jpg'), '--file', 'k.blend'], cwd=t / d, capture_output=True, text=True, encoding='utf-8').stdout
+            (t / 'v1/k.blend').write_text('1'); run('v1', 'after'); shutil.copytree(t / 'v1', t / 'v2'); q = run('v2', 'before'); self.assertIn('判定: 不合格', q); self.assertNotIn('--back', q); self.assertIn('自分でコピー', q); self.assertIn('--back --file k.blend', run('v1', 'before'))
+
     def test_input_from_others(self):
         import score
         with tempfile.TemporaryDirectory() as t:

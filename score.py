@@ -125,8 +125,10 @@ ME = ' '.join(shlex.quote(near(p)) for p in (sys.executable, os.path.abspath(sys
 def talk(v, best, a):
     """判定と、次にすることを、言葉にする"""
     name = f"（{best['time'][5:16]}{' ' + best['note'] if best['note'] else ''}）" if best else ''
-    head = {'最初': 'この版を、いちばん良い版として残した', '採用': '良くなった。この版を、いちばん良い版として残した', '横ばい': 'はっきりした変化はない。いちばん良い版は、そのまま', '不合格': f'悪くなった。いちばん良い版{name}へ戻してから、別の直し方にする' + (f'（{ME} --back ' + ' '.join('--file ' + shlex.quote(near(k['path'])) for k in best['files']) + f" --box {shlex.quote(v['box'])}" + (f' --out {shlex.quote(a.out)}' if a.out != 'result' else '') + '）' if best and best['files'] else ''), '保留': '判定していない'}[v['state']]
-    return [f"判定: {v['state']}。{head}"] + [f'  理由: {w}' for w in v['why']] + [f'  下がった場所: {w}' for w in v['down'][:3]] + ([f"止める: {v['stop']}。いちばん良い版{name}を見せて、進め方を人に確かめる"] if v['stop'] else [])
+    here = {Path(f).resolve().parent for f in a.file}; mine = best and best['files'] and all(Path(k['path']).parent in here for k in best['files'])      # フォルダごと写した後は、記録の場所が、写す前のフォルダを指している。そこは触らせない
+    head = {'最初': 'この版を、いちばん良い版として残した', '採用': '良くなった。この版を、いちばん良い版として残した', '横ばい': 'はっきりした変化はない。いちばん良い版は、そのまま', '不合格': f'悪くなった。いちばん良い版{name}へ戻してから、別の直し方にする' + (f'（{ME} --back ' + ' '.join('--file ' + shlex.quote(near(k['path'])) for k in best['files']) + f" --box {shlex.quote(v['box'])}" + (f' --out {shlex.quote(a.out)}' if a.out != 'result' else '') + '）' if mine else ''), '保留': '判定していない'}[v['state']]
+    hand = [f"  戻し方: 残した時とファイルの場所が違うか、--file がない。{Path(a.out) / 'best' / v['box'] / 'files'} の中の物を、自分でコピーして使う"] if v['state'] == '不合格' and best and best['files'] and not mine else []
+    return [f"判定: {v['state']}。{head}"] + hand + [f'  理由: {w}' for w in v['why']] + [f'  下がった場所: {w}' for w in v['down'][:3]] + ([f"止める: {v['stop']}。いちばん良い版{name}を見せて、進め方を人に確かめる"] if v['stop'] else [])
 
 
 def main():
