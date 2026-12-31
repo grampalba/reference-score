@@ -30,7 +30,7 @@
   };
   const openJson = async file => {
     try {
-      const d = JSON.parse(await file.text()), hex = q => (q || []).every(c => /^#[0-9a-f]{6}$/i.test(c)), at = p => p.length === 2 && p.every(Number.isFinite), soft = b => Number.isFinite(b) && b >= 0 && b <= 50;
+      const d = JSON.parse(await file.text()), hex = q => (q || []).every(c => /^#[0-9a-f]{6}$/i.test(c)), at = p => p.length === 2 && p.every(Number.isFinite), soft = b => Number.isFinite(b) && b > 0 && b <= 50;
       if (!d.areas.length || !d.areas.every(a => a.points.length > 2 && a.points.every(at) && hex(a.part) && hex(a.other) && soft(a.blur ?? 6))) throw 0;      // 人からもらった範囲でも、色と数のほかは受け取らない
       const areas = d.areas.map(a => ({ name: String(a.name), points: a.points, part: a.part || [], other: a.other || [], blur: a.blur ?? 6 }));
       if (S.trial) Object.assign(S, { ref: null, now: null, auto: null, res: null, trial: '' }); else keep();

@@ -18,6 +18,7 @@ import os
 import re
 import shlex
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -53,9 +54,10 @@ def areas(spec):
     """範囲のファイルを読む。返すのは、見本の絵の場所と、中身。人からもらった物でも困らないように、形を確かめる"""
     try:
         d = json.loads(spec.read_text('utf-8')); hexes = lambda q: all(re.fullmatch('#[0-9a-fA-F]{6}', c) for c in q)
-        ok = d['areas'] and all(len(a['points']) > 2 and all(len(p) == 2 and np.isfinite(p).all() for p in a['points']) and isinstance(a['name'], str) and hexes(a.get('part') or []) and hexes(a.get('other') or []) and (a.get('other') or not a.get('part')) and 0 <= a.get('blur', 6) <= 50 for a in d['areas']) and isinstance(d['ref'], str)
+        ok = d['areas'] and all(len(a['points']) > 2 and all(len(p) == 2 and np.isfinite(p).all() for p in a['points']) and isinstance(a['name'], str) and hexes(a.get('part') or []) and hexes(a.get('other') or []) and (a.get('other') or not a.get('part')) and 0 < a.get('blur', 6) <= 50 for a in d['areas']) and isinstance(d['ref'], str) and 0 <= d.get('pass', 90) <= 100
     except (ValueError, KeyError, TypeError, AttributeError): ok = False
     if not ok: raise SystemExit(f'範囲のファイルとして読めない: {spec}（形は README の「AIに渡して使う」）')
+    if len({a['name'] for a in d['areas']}) < len(d['areas']): raise SystemExit(f'範囲の名前が重なっている: {spec}。1つずつ、違う名前にする')
     if Path(d['ref']).name != d['ref'] or not (spec.parent / d['ref']).exists(): raise SystemExit(f"見本の絵がない: {d['ref']}（範囲のファイルと同じフォルダに置き、ref には名前だけを書く）")
     return spec.parent / d['ref'], d
 
@@ -67,14 +69,14 @@ def titles(specs):
     return name
 
 
-def put(path, text): new = path.with_name(path.name + '.new'); new.write_text(text, 'utf-8'); os.replace(new, path)      # 書いている途中で止まっても、前の物がこわれない
+def put(path, text): f, new = tempfile.mkstemp(dir=path.parent, prefix='.'); os.close(f); Path(new).write_text(text, 'utf-8'); os.chmod(new, 0o644); os.replace(new, path)      # 書いている途中で止まっても、前の物がこわれない
 
 
 def shelf(out):
     """結果のフォルダを用意して、これまでの点を返す。この道具の物ではないフォルダには、書かない"""
     log = out / 'history.json'
     if log.exists():
-        try: past = json.loads(log.read_text('utf-8')); ok = isinstance(past, list) and all('rows' in h for h in past)
+        try: past = json.loads(log.read_text('utf-8')); ok = isinstance(past, list) and past and all({'time', 'judge', 'rows'} <= set(h) for h in past)
         except (ValueError, TypeError): ok = False
         if not ok: raise SystemExit(f'{log} を、これまでの点として読めない。別の --out を使う')
         return past
@@ -105,6 +107,8 @@ def run(pairs, align=False, seen=None, depth=False):
             continue
         src, d = areas(spec); ref, now = lay(src, shot, align, seen); sha = hashlib.sha256(src.read_bytes()).hexdigest()
         for a in d['areas']:
+            xs, ys = zip(*a['points'])
+            if max(xs) <= 0 or max(ys) <= 0 or min(xs) >= ref.shape[1] or min(ys) >= ref.shape[0]: raise SystemExit(f"「{a['name']}」の範囲が、見本の絵（{ref.shape[1]}×{ref.shape[0]}）の外にある: {spec}")
             r, mark = M.measure(ref, now, a)
             ruler = hashlib.sha256(json.dumps([sha, a['points'], a.get('part'), a.get('other'), a.get('blur', 6)]).encode()).hexdigest()[:12] + tail      # 物さしの印。範囲や色を変えたら、前の点とは比べない
             rows.append(dict(view=title + '（囲んだ場所）', whole=False, name=a['name'], **rounded(r), advice=M.advice(r), ruler=ruler, goal=d.get('pass', 90)))
@@ -112,13 +116,14 @@ def run(pairs, align=False, seen=None, depth=False):
     return rows, pics, maps, gaps
 
 
-ME = ' '.join(shlex.quote(os.path.relpath(p) if Path(p).is_relative_to(Path.cwd()) else p) for p in (sys.executable, os.path.abspath(sys.argv[0])))      # いま動かしている命令
+near = lambda p: os.path.relpath(p) if Path(p).is_relative_to(Path.cwd()) else p      # 作業フォルダの中なら、短く書く
+ME = ' '.join(shlex.quote(near(p)) for p in (sys.executable, os.path.abspath(sys.argv[0])))      # いま動かしている命令
 
 
 def talk(v, best, a):
     """判定と、次にすることを、言葉にする"""
     name = f"（{best['time'][5:16]}{' ' + best['note'] if best['note'] else ''}）" if best else ''
-    head = {'最初': 'この版を、いちばん良い版として残した', '採用': '良くなった。この版を、いちばん良い版として残した', '横ばい': 'はっきりした変化はない。いちばん良い版は、そのまま', '不合格': f'悪くなった。いちばん良い版{name}へ戻してから、別の直し方にする' + (f'（{ME} --back ' + ' '.join('--file ' + shlex.quote(f) for f in a.file) + (f' --out {shlex.quote(a.out)}' if a.out != 'result' else '') + '）' if best and best['files'] and a.file else ''), '保留': '判定していない'}[v['state']]
+    head = {'最初': 'この版を、いちばん良い版として残した', '採用': '良くなった。この版を、いちばん良い版として残した', '横ばい': 'はっきりした変化はない。いちばん良い版は、そのまま', '不合格': f'悪くなった。いちばん良い版{name}へ戻してから、別の直し方にする' + (f'（{ME} --back ' + ' '.join('--file ' + shlex.quote(near(k['path'])) for k in best['files']) + f" --box {shlex.quote(v['box'])}" + (f' --out {shlex.quote(a.out)}' if a.out != 'result' else '') + '）' if best and best['files'] else ''), '保留': '判定していない'}[v['state']]
     return [f"判定: {v['state']}。{head}"] + [f'  理由: {w}' for w in v['why']] + [f'  下がった場所: {w}' for w in v['down'][:3]] + ([f"止める: {v['stop']}。いちばん良い版{name}を見せて、進め方を人に確かめる"] if v['stop'] else [])
 
 
@@ -126,12 +131,12 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('pairs', nargs='*', metavar='見本 いまの絵'); p.add_argument('--out', default='result', help='結果を置くフォルダ'); p.add_argument('--note', default='', help='何を直したか。これまでの点といっしょに残る')
     p.add_argument('--align', action='store_true', help='絵全体の位置と大きさのずれを直してから測る。カメラを直せない時だけ使う')
-    p.add_argument('--file', action='append', default=[], metavar='ファイル', help='いまの絵を作ったファイル（フォルダは渡せない）。良い版の絵といっしょに残し、--back で戻す。何度でも書ける'); p.add_argument('--back', action='store_true', help='--file で渡したファイルを、いちばん良い版へ戻す')
+    p.add_argument('--file', action='append', default=[], metavar='ファイル', help='いまの絵を作ったファイル（フォルダは渡せない）。良い版の絵といっしょに残し、--back で戻す。何度でも書ける'); p.add_argument('--back', action='store_true', help='--file で渡したファイルを、いちばん良い版へ戻す'); p.add_argument('--box', metavar='名前', help='--back で、どの良い版へ戻すか（result/best/ の中のフォルダの名前。省くと、最後に測った物）')
     p.add_argument('--goal', type=int, default=90, help='全体の点の目標（はじめは90）'); p.add_argument('--limit', type=int, default=30, help='最初の版から測る回数の上限（はじめは30）'); p.add_argument('--patience', type=int, default=5, help='いちばん良い版を、何回続けて超えなかったら止めるか（はじめは5）')
     p.add_argument('--depth', action='store_true', help='奥行きの検査もする（requirements-depth.txt の部品が要る）')
     p.add_argument('--strict', action='store_true', help='合格に届かない場所があれば、終了コードを 1 にする'); a = p.parse_args()
     if a.back:
-        log = Path(a.out) / 'history.json'; best, done, kept = K.back(a.out, a.file, json.loads(log.read_text('utf-8')) if log.exists() else []); print(f"いちばん良い版（{best['time']}{' ' + best['note'] if best['note'] else ''}）へ戻した:"); print('\n'.join('  ' + d for d in done)); print(f'戻す前のファイル: {kept}'); return
+        log = Path(a.out) / 'history.json'; best, done, kept = K.back(a.out, a.file, json.loads(log.read_text('utf-8')) if log.exists() else [], a.box); print(f"いちばん良い版（{best['time']}{' ' + best['note'] if best['note'] else ''}）へ戻した:"); print('\n'.join('  ' + d for d in done)); print(f'戻す前のファイル: {kept}'); return
     if not a.pairs or len(a.pairs) % 2: p.error('「見本の絵（か範囲のファイル）」と「いまの絵」を、組にして渡す')
     for f in a.file:
         if not Path(f).is_file(): p.error(f'--file には、存在するファイルを渡す（フォルダは渡せない）: {f}')

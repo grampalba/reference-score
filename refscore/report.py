@@ -88,10 +88,10 @@ def write(out, rows, pics, maps, gaps, note, past, says=()):
     over = out / 'over'; over.mkdir(exist_ok=True); body, view = [], None
     log, made = over / 'list.json', []
     for n in json.loads(log.read_text('utf-8')) if log.exists() else []:      # 消すのは、前の回にこの道具が書いた絵だけ
-        if isinstance(n, str) and Path(n).name == n: (over / n).unlink(missing_ok=True)
+        if isinstance(n, str) and Path(n).name == n and n.endswith('.jpg'): (over / n).unlink(missing_ok=True)
 
     def save(pic, name):
-        buf = io.BytesIO(); pic.save(buf, 'JPEG', quality=88); made.append(re.sub(r'[^\w-]+', '_', name) + '.jpg'); (over / made[-1]).write_bytes(buf.getvalue()); return 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode()
+        buf = io.BytesIO(); pic.save(buf, 'JPEG', quality=88); n = re.sub(r'[^\w-]+', '_', name); made.append(n + (f'_{len(made)}' if n + '.jpg' in made else '') + '.jpg'); (over / made[-1]).write_bytes(buf.getvalue()); return 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode()
 
     for r, pic in sorted(zip(rows, pics), key=lambda q: (q[0]['view'], points(q[0]) or 0)):
         if r['view'] != view:

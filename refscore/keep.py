@@ -40,7 +40,7 @@ def judge(rows, best):
 
 def settle(out, rows, shots, files, note, off):
     """いまの版を比べて、良くなっていれば out/best/ に残す。良い版は、見本・向き・囲んだ場所の組み合わせごとに、別々に持つ。off は、絵全体の位置がずれているか"""
-    now = mark(rows); old = boxes(out); same = next(((p, b) for p, b in old if mark(b['rows']) == now), None); wide = next((b for _, b in old if mark(b['rows']) > now), None)
+    files = list(dict.fromkeys(str(Path(f).resolve()) for f in files)); now = mark(rows); old = boxes(out); same = next(((p, b) for p, b in old if mark(b['rows']) == now), None); wide = next((b for _, b in old if mark(b['rows']) > now), None)
     hold = lambda *why: dict(state='保留', why=list(why), down=[], box=same and same[0].name)
     if all(r[k] in (None, 100) for r in rows for k in ('shape', 'color')): return hold('見本と同じ絵を測ったので、いちばん良い版としては残さない')
     if off: return hold('絵全体の位置がずれている。先に位置を直す')
@@ -52,7 +52,8 @@ def settle(out, rows, shots, files, note, off):
     return dict(state=state, why=why, down=down, box=box.name)
 
 
-def boxes(out): return [(p.parent, json.loads(p.read_text('utf-8'))) for p in sorted((Path(out) / 'best').glob('*/best.json')) if not p.parent.name.startswith('.')]
+def boxes(out):      # 「前の版-」は、残してあるだけの物
+    return [(p.parent, json.loads(p.read_text('utf-8'))) for p in sorted((Path(out) / 'best').glob('*/best.json')) if not p.parent.name.startswith(('.', '前の版-'))]
 
 
 def read(out, box): return next((b for p, b in boxes(out) if p.name == box), None)
@@ -68,7 +69,10 @@ def save(box, rows, shots, files, note):
         (new / 'best.json').write_text(json.dumps(dict(time=time.strftime('%Y-%m-%d %H:%M:%S'), note=note, **kept, rows=rows), ensure_ascii=False, indent=1), 'utf-8')
     except OSError as e: shutil.rmtree(new); raise SystemExit(f'いちばん良い版を残せなかった。前の良い版は、そのまま: {e}')
     if not box.exists(): new.rename(box); return
-    was = new.with_name(new.name.replace('.new-', '.old-')); past = json.loads((box / 'best.json').read_text('utf-8')); box.rename(was); new.rename(box)      # 写し終えてから、入れ替える
+    was = new.with_name(new.name.replace('.new-', '.old-')); past = json.loads((box / 'best.json').read_text('utf-8')); box.rename(was)      # 写し終えてから、入れ替える
+    try: new.rename(box)
+    except OSError as e: was.rename(box); shutil.rmtree(new); raise SystemExit(f'いちばん良い版を入れ替えられなかった。前の良い版は、そのまま: {e}')
+    if not {k['path'] for k in past['files']} <= {k['path'] for k in kept['files']}: was.rename(was.with_name(f"前の版-{box.name}-{time.strftime('%Y%m%d-%H%M%S')}{was.name[4:]}")); return      # 今回は渡されていないファイルが入っているので、消さずに残す
     for f in [was / 'best.json'] + [was / kind / Path(k['copy']).name for kind in ('shots', 'files') for k in past[kind]]: f.unlink(missing_ok=True)      # 消すのは、この道具が入れた物だけ
     for d in (was / 'shots', was / 'files', was):
         try: d.rmdir()
@@ -76,9 +80,9 @@ def save(box, rows, shots, files, note):
     if was.exists(): was.rename(was.with_name('ほかの物-' + was.name[5:]))
 
 
-def back(out, files, past):
-    """名前を渡されたファイルだけを、いちばん良い版へ戻す。戻す先は、記録ではなく、渡された名前で決める（記録が書きかえられていても、ほかの場所を触らない）。戻す前のファイルは out/undone/ に残す"""
-    want = [Path(f).resolve() for f in dict.fromkeys(files)]; have = {p.name: (p, b) for p, b in boxes(out) if b['files'] and {str(w) for w in want} <= {k['path'] for k in b['files']}}
+def back(out, files, past, box=None):
+    """名前を渡されたファイルだけを、いちばん良い版へ戻す。戻す先は、記録ではなく、渡された名前で決める（記録が書きかえられていても、ほかの場所を触らない）。戻す前のファイルは out/undone/ に残す。box は、良い版が2つ以上ある時の、どれか（省くと、最後に測った物）"""
+    want = [Path(f).resolve() for f in dict.fromkeys(files)]; have = {p.name: (p, b) for p, b in boxes(out) if b['files'] and box in (None, p.name) and {str(w) for w in want} <= {k['path'] for k in b['files']}}
     if not want or not have:
         can = [f"  {b['time']} {b['note']}: " + ' '.join('--file ' + shlex.quote(k['path']) for k in b['files']) for _, b in boxes(out) if b['files']]
         raise SystemExit(('戻すファイルを --file で渡す' if not want else 'そのファイルを残した版がない') + '。何も変えていない。' + ('戻せる物:\n' + '\n'.join(can) if can else '点をつける時に --file で渡したファイルだけを戻せる'))
@@ -93,8 +97,11 @@ def back(out, files, past):
             if w.exists(): shutil.copy2(w, ready[-1][2])
         for tmp, w, was in ready: os.replace(tmp, w); done.append((w, was))
     except OSError as e:
-        for w, was in done: shutil.copy2(was, w) if was.exists() else w.unlink()
-        raise SystemExit(f'戻せなかったので、元のままにした: {e}')
+        left = []
+        for w, was in done:
+            try: shutil.copy2(was, w) if was.exists() else w.unlink()
+            except OSError: left.append(w.name)
+        raise SystemExit(f'戻せなかった: {e}\n' + (f"途中まで変わった物がある（{'、'.join(left)}）。変わる前の物は、ここに残っている: {keep}" if left else 'どのファイルも、元のままにした'))
     finally:
         for tmp, *_ in ready: tmp.unlink(missing_ok=True)
     return best, [str(w) for w in want], keep
