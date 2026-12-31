@@ -52,8 +52,7 @@ def settle(out, rows, shots, files, note, off):
     return dict(state=state, why=why, down=down, box=box.name)
 
 
-def boxes(out):      # 「前の版-」は、残してあるだけの物
-    return [(p.parent, json.loads(p.read_text('utf-8'))) for p in sorted((Path(out) / 'best').glob('*/best.json')) if not p.parent.name.startswith(('.', '前の版-'))]
+def boxes(out): return [(p.parent, json.loads(p.read_text('utf-8'))) for p in sorted((Path(out) / 'best').glob('*/best.json')) if not p.parent.name.startswith('.')]
 
 
 def read(out, box): return next((b for p, b in boxes(out) if p.name == box), None)
@@ -66,13 +65,13 @@ def save(box, rows, shots, files, note):
         for kind, q in (('shots', shots), ('files', files)):
             kept[kind] = [dict(path=str(Path(p).resolve()), copy=f'{kind}/{i + 1}_{Path(p).name}') for i, p in enumerate(q)]; (new / kind).mkdir()
             for k in kept[kind]: shutil.copy2(k['path'], new / k['copy'])
-        (new / 'best.json').write_text(json.dumps(dict(time=time.strftime('%Y-%m-%d %H:%M:%S'), note=note, **kept, rows=rows), ensure_ascii=False, indent=1), 'utf-8')
+        (new / 'best.json').write_text(json.dumps(dict(time=time.strftime('%Y-%m-%d %H:%M:%S'), at=time.time(), note=note, **kept, rows=rows), ensure_ascii=False, indent=1), 'utf-8')
     except OSError as e: shutil.rmtree(new); raise SystemExit(f'いちばん良い版を残せなかった。前の良い版は、そのまま: {e}')
     if not box.exists(): new.rename(box); return
     was = new.with_name(new.name.replace('.new-', '.old-')); past = json.loads((box / 'best.json').read_text('utf-8')); box.rename(was)      # 写し終えてから、入れ替える
     try: new.rename(box)
     except OSError as e: was.rename(box); shutil.rmtree(new); raise SystemExit(f'いちばん良い版を入れ替えられなかった。前の良い版は、そのまま: {e}')
-    if not {k['path'] for k in past['files']} <= {k['path'] for k in kept['files']}: was.rename(was.with_name(f"前の版-{box.name}-{time.strftime('%Y%m%d-%H%M%S')}{was.name[4:]}")); return      # 今回は渡されていないファイルが入っているので、消さずに残す
+    if not {k['path'] for k in past['files']} <= {k['path'] for k in kept['files']}: past_box = box.parent / '前の版'; past_box.mkdir(exist_ok=True); was.rename(past_box / f"{box.name}-{time.strftime('%Y%m%d-%H%M%S')}{was.name[4:]}"); return      # 今回は渡されていないファイルが入っているので、消さずに残す
     for f in [was / 'best.json'] + [was / kind / Path(k['copy']).name for kind in ('shots', 'files') for k in past[kind]]: f.unlink(missing_ok=True)      # 消すのは、この道具が入れた物だけ
     for d in (was / 'shots', was / 'files', was):
         try: d.rmdir()
@@ -80,13 +79,13 @@ def save(box, rows, shots, files, note):
     if was.exists(): was.rename(was.with_name('ほかの物-' + was.name[5:]))
 
 
-def back(out, files, past, box=None):
+def back(out, files, box=None):
     """名前を渡されたファイルだけを、いちばん良い版へ戻す。戻す先は、記録ではなく、渡された名前で決める（記録が書きかえられていても、ほかの場所を触らない）。戻す前のファイルは out/undone/ に残す。box は、良い版が2つ以上ある時の、どれか（省くと、いちばん新しく残した物）"""
     want = [Path(f).resolve() for f in dict.fromkeys(files)]; have = {p.name: (p, b) for p, b in boxes(out) if b['files'] and box in (None, p.name) and {str(w) for w in want} <= {k['path'] for k in b['files']}}
     if not want or not have:
         can = [f"  {b['time']} {b['note']}: " + ' '.join('--file ' + shlex.quote(k['path']) for k in b['files']) for _, b in boxes(out) if b['files']]
         raise SystemExit(('戻すファイルを --file で渡す' if not want else 'そのファイルを残した版がない') + '。何も変えていない。' + ('戻せる物:\n' + '\n'.join(can) if can else '点をつける時に --file で渡したファイルだけを戻せる'))
-    last = {h.get('box'): i for i, h in enumerate(past)}; box, best = max(have.values(), key=lambda q: (q[1]['time'], last.get(q[0].name, -1))); plan = [(box / next(k['copy'] for k in best['files'] if k['path'] == str(w)), w) for w in want]
+    box, best = max(have.values(), key=lambda q: q[1]['at']); plan = [(box / next(k['copy'] for k in best['files'] if k['path'] == str(w)), w) for w in want]
     for src, w in plan:
         if not src.is_file() or src.resolve().parent != (box / 'files').resolve(): raise SystemExit(f'残したはずのコピーがない: {src}。何も変えていない')
         if w.exists() and not w.is_file(): raise SystemExit(f'ファイルではない物に変わっている: {w}。何も変えていない')

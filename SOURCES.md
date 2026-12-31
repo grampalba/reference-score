@@ -12,7 +12,7 @@
 
 `refscore/spots.py` は、2枚の絵の差をOpenCVで測って悪い所を示すやり方（[Jackさんの紹介](https://x.com/Jackmudr/status/2138045397004390723)）を参考に、NumPyだけで書きました。いちばん良い版を残して戻す、上限の回数を決めて止める、奥行きも見る、という進め方（`refscore/keep.py`、`refscore/depth.py`）も、同じ紹介を参考にしました。OpenCVのコードは入っておらず、点をつける道具を動かすのにOpenCVは要りません。
 
-`blender/` のコードは、BlenderのPythonの機能を使います。Blender本体はGPLなので、`blender/` のコードは、MITか、GPL（バージョン3以降、`licenses/gpl-3.0.txt`）の、好きなほうで使えるようにしました。もとにしたMITとApache-2.0の部分は、どちらもGPLのバージョン3と両立します（[GNUの一覧](https://www.gnu.org/licenses/license-list.html)）。
+`blender/` のコードは、BlenderのPythonの機能を使います。Blender本体はGPLなので、`blender/` のコードは、MITか、GPL（バージョン3以降、`licenses/gpl-3.0.txt`）の、好きなほうで使えるようにしました（[Blender公式の説明](https://www.blender.org/support/faq/)）。もとにしたMITとApache-2.0の部分は、どちらもGPLのバージョン3と両立します（[GNUの一覧](https://www.gnu.org/licenses/license-list.html)）。
 
 `samples/` の絵は、`blender/demo.py` で描いたマネキンです。実在の人や、既存のキャラクターは使っていません。
 

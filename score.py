@@ -54,7 +54,7 @@ def areas(spec):
     """範囲のファイルを読む。返すのは、見本の絵の場所と、中身。人からもらった物でも困らないように、形を確かめる"""
     try:
         d = json.loads(spec.read_text('utf-8')); hexes = lambda q: all(re.fullmatch('#[0-9a-fA-F]{6}', c) for c in q)
-        ok = d['areas'] and all(len(a['points']) > 2 and all(len(p) == 2 and np.isfinite(p).all() for p in a['points']) and isinstance(a['name'], str) and hexes(a.get('part') or []) and hexes(a.get('other') or []) and 0 < a.get('blur', 6) <= 50 for a in d['areas']) and isinstance(d['ref'], str) and 0 <= d.get('pass', 90) <= 100
+        ok = d['areas'] and all(len(a['points']) > 2 and all(len(p) == 2 and np.isfinite(p).all() for p in a['points']) and isinstance(a['name'], str) and hexes(a.get('part') or []) and hexes(a.get('other') or []) and 0 < a.get('blur', 6) <= 50 for a in d['areas']) and isinstance(d['ref'], str) and type(d.get('pass', 90)) in (int, float) and 0 <= d.get('pass', 90) <= 100
     except (ValueError, KeyError, TypeError, AttributeError): ok = False
     if not ok: raise SystemExit(f'範囲のファイルとして読めない: {spec}（形は README の「AIに渡して使う」）')
     for a in d['areas']:
@@ -138,7 +138,7 @@ def main():
     p.add_argument('--depth', action='store_true', help='奥行きの検査もする（requirements-depth.txt の部品が要る）')
     p.add_argument('--strict', action='store_true', help='合格に届かない場所があれば、終了コードを 1 にする'); a = p.parse_args()
     if a.back:
-        log = Path(a.out) / 'history.json'; best, done, kept = K.back(a.out, a.file, json.loads(log.read_text('utf-8')) if log.exists() else [], a.box); print(f"いちばん良い版（{best['time']}{' ' + best['note'] if best['note'] else ''}）へ戻した:"); print('\n'.join('  ' + d for d in done)); print(f'戻す前のファイル: {kept}'); return
+        best, done, kept = K.back(a.out, a.file, a.box); print(f"いちばん良い版（{best['time']}{' ' + best['note'] if best['note'] else ''}）へ戻した:"); print('\n'.join('  ' + d for d in done)); print(f'戻す前のファイル: {kept}'); return
     if not a.pairs or len(a.pairs) % 2: p.error('「見本の絵（か範囲のファイル）」と「いまの絵」を、組にして渡す')
     for f in a.file:
         if not Path(f).is_file(): p.error(f'--file には、存在するファイルを渡す（フォルダは渡せない）: {f}')

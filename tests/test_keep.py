@@ -53,11 +53,15 @@ class Keep(unittest.TestCase):
             self.assertEqual(K.settle(t, rows((90, 90)), [p], [a, a], '', False)['state'], '保留')      # 同じ物を2回渡しても、2個とは数えない
             a.write_text('3'); c = t / 'v3.blend'; c.write_text('4'); self.assertEqual(K.settle(t, rows((90, 90)), [p], [a, c], '', False)['state'], '採用'); self.assertEqual(sorted(q.read_text() for q in (t / 'best').rglob('*.blend')), ['1', '2', '3', '4']); self.assertEqual(len(K.boxes(t)), 1)
 
+    def test_any_picture_name_works(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / 'a.png'; p.write_text('絵'); put = lambda n: K.settle(t, [dict(r, view='前の版') for r in rows((n, n))[:2]], [p], [], '', False)['state']; self.assertEqual([put(90), put(55)], ['最初', '不合格'])
+
     def test_back_goes_to_the_named_version(self):
         with tempfile.TemporaryDirectory() as t:
             t = Path(t).resolve(); p, f = t / 'a.png', t / 'a.blend'; p.write_text('絵'); whole, ear = rows((70, 70)), rows((0, 0), ear=70)[-1:]; box = []
             for text, r in (('全体', whole), ('耳', ear)): f.write_text(text); box.append(K.settle(t, r, [p], [f], '', False)['box'])
-            log = [dict(box=b) for b in box]; K.back(t, [f], log); self.assertEqual(f.read_text(), '耳'); K.back(t, [f], log, box[0]); self.assertEqual(f.read_text(), '全体'); self.assertRaises(SystemExit, K.back, t, [f], log, 'none')
+            K.back(t, [f]); self.assertEqual(f.read_text(), '耳'); K.back(t, [f], box[0]); self.assertEqual(f.read_text(), '全体'); self.assertRaises(SystemExit, K.back, t, [f], 'none')
 
     def test_only_touches_what_it_made(self):
         with tempfile.TemporaryDirectory() as t:
@@ -67,11 +71,11 @@ class Keep(unittest.TestCase):
     def test_back_never_writes_where_it_was_not_told(self):
         with tempfile.TemporaryDirectory() as t:
             t = Path(t).resolve(); p, f, other = t / 'a.png', t / 'chara.blend', t / 'other.txt'; p.write_text('絵'); f.write_text('1'); other.write_text('大事'); K.settle(t, rows((70, 70)), [p], [f], '', False); f.write_text('2'); note = K.boxes(t)[0][0] / 'best.json'; good = note.read_text('utf-8')
-            for files in ([], [other]): self.assertRaises(SystemExit, K.back, t, files, [])      # 名前を渡さない時と、残していないファイル
-            d = json.loads(good); d['files'][0]['path'] = str(other); note.write_text(json.dumps(d), 'utf-8'); self.assertRaises(SystemExit, K.back, t, [f], [])      # 記録の戻し先が書きかえられている
-            d = json.loads(good); d['files'][0]['copy'] = '../../other.txt'; note.write_text(json.dumps(d), 'utf-8'); self.assertRaises(SystemExit, K.back, t, [f], [])      # 記録の写しの場所が書きかえられている
-            note.write_text(good, 'utf-8'); f.unlink(); f.mkdir(); (f / 'x').write_text('大事'); self.assertRaises(SystemExit, K.back, t, [f], []); self.assertEqual((f / 'x').read_text(), '大事'); (f / 'x').unlink(); f.rmdir()      # ファイルだった所が、フォルダになっている
-            self.assertEqual(other.read_text(), '大事'); f.write_text('3'); K.back(t, [f], []); self.assertEqual(f.read_text(), '1'); self.assertEqual([q.read_text() for q in (t / 'undone').rglob('*chara.blend')], ['3']); self.assertEqual(list(t.glob('.chara*')), [])
+            for files in ([], [other]): self.assertRaises(SystemExit, K.back, t, files)      # 名前を渡さない時と、残していないファイル
+            d = json.loads(good); d['files'][0]['path'] = str(other); note.write_text(json.dumps(d), 'utf-8'); self.assertRaises(SystemExit, K.back, t, [f])      # 記録の戻し先が書きかえられている
+            d = json.loads(good); d['files'][0]['copy'] = '../../other.txt'; note.write_text(json.dumps(d), 'utf-8'); self.assertRaises(SystemExit, K.back, t, [f])      # 記録の写しの場所が書きかえられている
+            note.write_text(good, 'utf-8'); f.unlink(); f.mkdir(); (f / 'x').write_text('大事'); self.assertRaises(SystemExit, K.back, t, [f]); self.assertEqual((f / 'x').read_text(), '大事'); (f / 'x').unlink(); f.rmdir()      # ファイルだった所が、フォルダになっている
+            self.assertEqual(other.read_text(), '大事'); f.write_text('3'); K.back(t, [f]); self.assertEqual(f.read_text(), '1'); self.assertEqual([q.read_text() for q in (t / 'undone').rglob('*chara.blend')], ['3']); self.assertEqual(list(t.glob('.chara*')), [])
 
     def test_back_leaves_everything_when_one_of_two_fails(self):
         with tempfile.TemporaryDirectory() as t:
@@ -81,7 +85,7 @@ class Keep(unittest.TestCase):
                 if len(n) == 2: raise OSError('ディスクがいっぱい')
                 return real(a, b)
             K.os.replace = broken
-            try: self.assertRaises(SystemExit, K.back, t, [f, g], [])
+            try: self.assertRaises(SystemExit, K.back, t, [f, g])
             finally: K.os.replace = real
             self.assertEqual([f.read_text(), g.read_text()], ['2', '2']); self.assertEqual([q for q in t.iterdir() if q.name.startswith('.')], [])
 
@@ -102,7 +106,7 @@ class Keep(unittest.TestCase):
             area['other'] = ['#ffffff']
             def read(**k): s.write_text(json.dumps(dict(dict(ref='ref.png', areas=[area]), **k)), 'utf-8'); return score.areas(s)
             self.assertEqual(read()[0], t / 'a/ref.png')
-            for bad in (dict(ref='../secret.png'), dict(ref='none.png'), dict(areas=[]), dict(areas=[dict(area, part=['url(http://x)'])]), dict(areas=[dict(area, points=[[0, 0]])]), dict(areas=[dict(area, blur=9999)]), dict(areas=[dict(area, other=[])]), dict(areas=[dict(area, blur=0)]), dict(areas=[area, area]), {'pass': '90'}): self.assertRaises(SystemExit, read, **bad)
+            for bad in (dict(ref='../secret.png'), dict(ref='none.png'), dict(areas=[]), dict(areas=[dict(area, part=['url(http://x)'])]), dict(areas=[dict(area, points=[[0, 0]])]), dict(areas=[dict(area, blur=9999)]), dict(areas=[dict(area, other=[])]), dict(areas=[dict(area, blur=0)]), dict(areas=[area, area]), {'pass': '90'}, {'pass': True}): self.assertRaises(SystemExit, read, **bad)
             self.assertEqual(score.titles(['front/ref.png', 'side/ref.png', 'x.png', 'x.json']), ['front_ref', 'side_ref', 'x', 'x']); self.assertRaises(SystemExit, score.titles, ['a/ref.png', 'a/ref.jpg'])
 
     def test_reads_phone_and_16bit_pictures(self):
