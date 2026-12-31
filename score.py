@@ -54,9 +54,11 @@ def areas(spec):
     """範囲のファイルを読む。返すのは、見本の絵の場所と、中身。人からもらった物でも困らないように、形を確かめる"""
     try:
         d = json.loads(spec.read_text('utf-8')); hexes = lambda q: all(re.fullmatch('#[0-9a-fA-F]{6}', c) for c in q)
-        ok = d['areas'] and all(len(a['points']) > 2 and all(len(p) == 2 and np.isfinite(p).all() for p in a['points']) and isinstance(a['name'], str) and hexes(a.get('part') or []) and hexes(a.get('other') or []) and (a.get('other') or not a.get('part')) and 0 < a.get('blur', 6) <= 50 for a in d['areas']) and isinstance(d['ref'], str) and 0 <= d.get('pass', 90) <= 100
+        ok = d['areas'] and all(len(a['points']) > 2 and all(len(p) == 2 and np.isfinite(p).all() for p in a['points']) and isinstance(a['name'], str) and hexes(a.get('part') or []) and hexes(a.get('other') or []) and 0 < a.get('blur', 6) <= 50 for a in d['areas']) and isinstance(d['ref'], str) and 0 <= d.get('pass', 90) <= 100
     except (ValueError, KeyError, TypeError, AttributeError): ok = False
     if not ok: raise SystemExit(f'範囲のファイルとして読めない: {spec}（形は README の「AIに渡して使う」）')
+    for a in d['areas']:
+        if a.get('part') and not a.get('other'): raise SystemExit(f"「{a['name']}」に、部品でない色（other）がない: {spec}")
     if len({a['name'] for a in d['areas']}) < len(d['areas']): raise SystemExit(f'範囲の名前が重なっている: {spec}。1つずつ、違う名前にする')
     if Path(d['ref']).name != d['ref'] or not (spec.parent / d['ref']).exists(): raise SystemExit(f"見本の絵がない: {d['ref']}（範囲のファイルと同じフォルダに置き、ref には名前だけを書く）")
     return spec.parent / d['ref'], d
@@ -74,14 +76,14 @@ def put(path, text): f, new = tempfile.mkstemp(dir=path.parent, prefix='.'); os.
 
 def shelf(out):
     """結果のフォルダを用意して、これまでの点を返す。この道具の物ではないフォルダには、書かない"""
-    log = out / 'history.json'
+    log, sign = out / 'history.json', out / '.reference-score'      # sign は、この道具が用意したフォルダの印。1回目が途中で止まっても、次から使えるように
     if log.exists():
         try: past = json.loads(log.read_text('utf-8')); ok = isinstance(past, list) and past and all({'time', 'judge', 'rows'} <= set(h) for h in past)
         except (ValueError, TypeError): ok = False
         if not ok: raise SystemExit(f'{log} を、これまでの点として読めない。別の --out を使う')
         return past
-    if out.exists() and (not out.is_dir() or any(not p.name.startswith('.') for p in out.iterdir())): raise SystemExit(f'{out} に、この道具の物ではない物が入っている。空のフォルダか、新しい名前を --out で渡す')
-    out.mkdir(parents=True, exist_ok=True); return []
+    if not sign.exists() and out.exists() and (not out.is_dir() or any(not p.name.startswith('.') for p in out.iterdir())): raise SystemExit(f'{out} に、この道具の物ではない物が入っている。空のフォルダか、新しい名前を --out で渡す')
+    out.mkdir(parents=True, exist_ok=True); sign.touch(); return []
 
 
 def rounded(r): return {k: round(v, 5 if k == 'area' else 1) if isinstance(v, float) else v for k, v in r.items() if k not in ('id', 'spot')}
@@ -131,7 +133,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('pairs', nargs='*', metavar='見本 いまの絵'); p.add_argument('--out', default='result', help='結果を置くフォルダ'); p.add_argument('--note', default='', help='何を直したか。これまでの点といっしょに残る')
     p.add_argument('--align', action='store_true', help='絵全体の位置と大きさのずれを直してから測る。カメラを直せない時だけ使う')
-    p.add_argument('--file', action='append', default=[], metavar='ファイル', help='いまの絵を作ったファイル（フォルダは渡せない）。良い版の絵といっしょに残し、--back で戻す。何度でも書ける'); p.add_argument('--back', action='store_true', help='--file で渡したファイルを、いちばん良い版へ戻す'); p.add_argument('--box', metavar='名前', help='--back で、どの良い版へ戻すか（result/best/ の中のフォルダの名前。省くと、最後に測った物）')
+    p.add_argument('--file', action='append', default=[], metavar='ファイル', help='いまの絵を作ったファイル（フォルダは渡せない）。良い版の絵といっしょに残し、--back で戻す。何度でも書ける'); p.add_argument('--back', action='store_true', help='--file で渡したファイルを、いちばん良い版へ戻す'); p.add_argument('--box', metavar='名前', help='--back で、どの良い版へ戻すか（result/best/ の中のフォルダの名前。省くと、いちばん新しく残した物）')
     p.add_argument('--goal', type=int, default=90, help='全体の点の目標（はじめは90）'); p.add_argument('--limit', type=int, default=30, help='最初の版から測る回数の上限（はじめは30）'); p.add_argument('--patience', type=int, default=5, help='いちばん良い版を、何回続けて超えなかったら止めるか（はじめは5）')
     p.add_argument('--depth', action='store_true', help='奥行きの検査もする（requirements-depth.txt の部品が要る）')
     p.add_argument('--strict', action='store_true', help='合格に届かない場所があれば、終了コードを 1 にする'); a = p.parse_args()

@@ -87,7 +87,9 @@ def change(r, k):
 def write(out, rows, pics, maps, gaps, note, past, says=()):
     over = out / 'over'; over.mkdir(exist_ok=True); body, view = [], None
     log, made = over / 'list.json', []
-    for n in json.loads(log.read_text('utf-8')) if log.exists() else []:      # 消すのは、前の回にこの道具が書いた絵だけ
+    try: old = json.loads(log.read_text('utf-8'))
+    except (OSError, ValueError): old = []
+    for n in old if isinstance(old, list) else []:      # 消すのは、前の回にこの道具が書いた絵だけ
         if isinstance(n, str) and Path(n).name == n and n.endswith('.jpg'): (over / n).unlink(missing_ok=True)
 
     def save(pic, name):

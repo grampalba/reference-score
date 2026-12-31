@@ -28,11 +28,13 @@
     } catch (e) { say(e.say || `「${file.name}」を絵として読めません`); }
     URL.revokeObjectURL(url);
   };
+  const only = (name, me, list = S.areas) => { let n = name, i = 2; while (list.some(a => a !== me && a.name === n)) n = `${name}（${i++}）`; return n; };      // 同じ名前の場所を作らない。点は、名前で前の点と比べる
   const openJson = async file => {
     try {
       const d = JSON.parse(await file.text()), hex = q => (q || []).every(c => /^#[0-9a-f]{6}$/i.test(c)), at = p => p.length === 2 && p.every(Number.isFinite), soft = b => Number.isFinite(b) && b > 0 && b <= 50;
       if (!d.areas.length || !d.areas.every(a => a.points.length > 2 && a.points.every(at) && hex(a.part) && hex(a.other) && soft(a.blur ?? 6))) throw 0;      // 人からもらった範囲でも、色と数のほかは受け取らない
       const areas = d.areas.map(a => ({ name: String(a.name), points: a.points, part: a.part || [], other: a.other || [], blur: a.blur ?? 6 }));
+      areas.forEach((a, i) => { a.name = only(a.name, a, areas.slice(0, i)); });
       if (S.trial) Object.assign(S, { ref: null, now: null, auto: null, res: null, trial: '' }); else keep();
       S.areas = areas; S.sel = 0; S.pick = null; mode('look'); all(); say(S.ref?.name === d.ref ? '範囲を開きました' : `範囲を開きました。見本の「${d.ref}」を置いてください`);
     } catch { say(`「${file.name}」は、範囲のファイルではありません`); }
@@ -134,7 +136,7 @@
       li.append(el('button', { className: 'row', onclick: () => select(i, null) }, el('b', { textContent: a.name }), pt('形', r ? r.shape : null), pt('色', r ? r.color : null)));
       if (words.length) li.append(el('p', { className: 'hint', textContent: words.join('、') }));
       if (i === S.sel) li.append(el('div', { className: 'edit' },
-        el('label', {}, '名前', el('input', { type: 'text', id: 'name', value: a.name, onchange: e => { keep(); a.name = e.target.value.trim() || a.name; panel(); } })),
+        el('label', {}, '名前', el('input', { type: 'text', id: 'name', value: a.name, onchange: e => { keep(); const want = e.target.value.trim() || a.name; a.name = only(want, a); if (a.name !== want) say(`「${want}」はもうあるので、「${a.name}」にしました`); panel(); } })),
         colors(a, 'part', '部品の色'), colors(a, 'other', '部品でない色'), el('label', {}, '質感', texture(a)),
         el('div', { className: 'ends' }, el('button', { className: 'link', textContent: '囲み直す', onclick: () => start(i) }), el('button', { className: 'link', textContent: 'この場所を消す', onclick: () => { keep(); S.areas.splice(i, 1); S.sel = -1; all(); } }))));
       return li;
@@ -150,7 +152,8 @@
   const close = () => {
     const pts = S.draft; if (!pts || pts.length < 3) return; keep();
     if (S.redo !== null) { S.areas[S.redo].points = pts; mode('look'); return all(); }
-    S.areas.push({ name: `場所${S.areas.length + 1}`, points: pts, part: [], other: [], blur: 6 }); S.sel = S.areas.length - 1; mode('part'); all();
+    let n = 1; while (S.areas.some(a => a.name === `場所${n}`)) n++;
+    S.areas.push({ name: `場所${n}`, points: pts, part: [], other: [], blur: 6 }); S.sel = S.areas.length - 1; mode('part'); all();
   };
 
   // ---- 手の動き
@@ -208,7 +211,7 @@
   addEventListener('dragover', e => { e.preventDefault(); $('#stage').classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) $('#stage').classList.remove('drop'); });
   addEventListener('drop', e => { e.preventDefault(); $('#stage').classList.remove('drop'); drop([...e.dataTransfer.files]); });
   const saved = () => JSON.stringify({ ref: S.ref.name, pass: PASS, areas: S.areas }, null, 1).replace(/\[\s+([-\d.]+),\s+([-\d.]+)\s+\]/g, '[$1, $2]');
-  $('#down').onclick = () => { const u = URL.createObjectURL(new Blob([saved()], { type: 'application/json' })), a = el('a', { href: u, download: S.ref.name.replace(/\.\w+$/, '') + '.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
+  $('#down').onclick = () => { const lack = S.areas.find(a => a.part.length && !a.other.length); if (lack) { say(`「${lack.name}」に、部品でない色も選んでください`); return; } const u = URL.createObjectURL(new Blob([saved()], { type: 'application/json' })), a = el('a', { href: u, download: S.ref.name.replace(/\.\w+$/, '') + '.json' }); a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
   new ResizeObserver(draw).observe(cv);
 
   // ---- お試し

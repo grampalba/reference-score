@@ -93,6 +93,7 @@ class Keep(unittest.TestCase):
             self.assertIn(f'--back --file {made.resolve()} --box ref-', q.stdout); self.assertEqual(run('--back', '--file', str(made)).returncode, 0); self.assertEqual(made.read_text(), '2'); self.assertEqual([p.read_text() for p in (t / 'r/undone').rglob('*chara.txt')], ['3']); self.assertEqual(next((t / 'r/best').rglob('1_after.jpg')).read_bytes(), (ROOT / 'samples/after.jpg').read_bytes())
             (t / 'site').mkdir(); (t / 'site/index.html').write_text('大事'); (t / 'site/history.json').write_text('[]'); q = run('samples/ref.jpg', 'samples/after.jpg', out='site'); self.assertNotEqual(q.returncode, 0); self.assertEqual((t / 'site/index.html').read_text(), '大事')      # ほかの物が入っているフォルダには書かない
             self.assertNotEqual(run('samples/ref.jpg', 'samples/after.jpg', '--file', str(t)).returncode, 0)
+            (t / 'r/history.json').unlink(); (t / 'r/over/list.json').write_text('{'); q = run('samples/ref.jpg', 'samples/after.jpg'); self.assertEqual(q.returncode, 0, q.stderr)      # 1回目が途中で止まった後や、記録がこわれた後でも使える
 
     def test_input_from_others(self):
         import score

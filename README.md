@@ -199,7 +199,7 @@ blender -b --factory-startup --python blender/demo.py -- out/hair.npz out/demo.p
 blender -b --factory-startup --python blender/demo_eye.py -- out/eye.png
 ```
 
-`blender` が見つからないと言われたら、Blenderの場所を全部書きます（Macなら `/Applications/Blender.app/Contents/MacOS/Blender`）。`demo.py` に `--gpu` を付けると、GPUで描きます。
+`blender` が見つからないと言われたら、Blenderの場所を全部書きます（Macなら `/Applications/Blender.app/Contents/MacOS/Blender`）。`demo.py` に `--gpu` を付けると、GPUで描きます。同じ名前で描き直すと、1つ前の絵は `demo_前の版.png` に残ります。描くのに失敗した時も、前の絵はそこにあります。
 
 ## AIに渡して使う
 

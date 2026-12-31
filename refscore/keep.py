@@ -81,12 +81,12 @@ def save(box, rows, shots, files, note):
 
 
 def back(out, files, past, box=None):
-    """名前を渡されたファイルだけを、いちばん良い版へ戻す。戻す先は、記録ではなく、渡された名前で決める（記録が書きかえられていても、ほかの場所を触らない）。戻す前のファイルは out/undone/ に残す。box は、良い版が2つ以上ある時の、どれか（省くと、最後に測った物）"""
+    """名前を渡されたファイルだけを、いちばん良い版へ戻す。戻す先は、記録ではなく、渡された名前で決める（記録が書きかえられていても、ほかの場所を触らない）。戻す前のファイルは out/undone/ に残す。box は、良い版が2つ以上ある時の、どれか（省くと、いちばん新しく残した物）"""
     want = [Path(f).resolve() for f in dict.fromkeys(files)]; have = {p.name: (p, b) for p, b in boxes(out) if b['files'] and box in (None, p.name) and {str(w) for w in want} <= {k['path'] for k in b['files']}}
     if not want or not have:
         can = [f"  {b['time']} {b['note']}: " + ' '.join('--file ' + shlex.quote(k['path']) for k in b['files']) for _, b in boxes(out) if b['files']]
         raise SystemExit(('戻すファイルを --file で渡す' if not want else 'そのファイルを残した版がない') + '。何も変えていない。' + ('戻せる物:\n' + '\n'.join(can) if can else '点をつける時に --file で渡したファイルだけを戻せる'))
-    box, best = next((have[h['box']] for h in reversed(past) if h.get('box') in have), None) or list(have.values())[-1]; plan = [(box / next(k['copy'] for k in best['files'] if k['path'] == str(w)), w) for w in want]
+    last = {h.get('box'): i for i, h in enumerate(past)}; box, best = max(have.values(), key=lambda q: (q[1]['time'], last.get(q[0].name, -1))); plan = [(box / next(k['copy'] for k in best['files'] if k['path'] == str(w)), w) for w in want]
     for src, w in plan:
         if not src.is_file() or src.resolve().parent != (box / 'files').resolve(): raise SystemExit(f'残したはずのコピーがない: {src}。何も変えていない')
         if w.exists() and not w.is_file(): raise SystemExit(f'ファイルではない物に変わっている: {w}。何も変えていない')
