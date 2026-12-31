@@ -15,7 +15,7 @@ def camera(W, H, F, cx=None, cy=None, name='見本のカメラ'):
 
 
 def settle(cam, W, scale, x, y):
-    """描いた絵の、絵全体のずれを、カメラで直す。W：絵の横幅（画素） scale, x, y：score.py が出すずれ（大きさ何倍、右へ何画素、下へ何画素）
+    """描いた絵の、絵全体のずれを、カメラで直す。W：見本の横幅（画素。ずれは、見本の画素で数えている） scale, x, y：score.py が出すずれ（大きさ何倍、右へ何画素、下へ何画素）
 
     正面から描く、平行な絵か望遠の絵で使う。向きや距離の違いは、これでは直らない"""
     data = cam.data; data.sensor_fit = 'HORIZONTAL'

@@ -1,2 +1,2 @@
 numpy
-pillow
+pillow>=10.1

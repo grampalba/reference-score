@@ -1,5 +1,6 @@
 """描画の設定と、描いて仕上げるまで"""
 import os
+import tempfile
 
 import bpy
 import numpy as np
@@ -32,12 +33,12 @@ def setup(width=1200, height=1500, samples=192):
 
 def shoot(out):
     """線形の色のまま描いて、縮めて、仕上げの式をかけて、PNG にする"""
-    sc = bpy.context.scene; out = os.path.abspath(out); raw = os.path.splitext(out)[0] + '.exr'
-    if os.path.exists(out): os.remove(out)      # 描画の失敗を「変化なし」と間違えないように、前の絵を消す
+    sc = bpy.context.scene; out = os.path.abspath(out); base, ext = os.path.splitext(out); os.makedirs(os.path.dirname(out), exist_ok=True); room = tempfile.mkdtemp(); raw = os.path.join(room, 'raw.exr')
+    if os.path.exists(out): os.replace(out, f'{base}_前の版{ext}')      # 描画の失敗を「変化なし」と間違えないように、前の絵は名前を変えておく
     sc.render.image_settings.file_format = 'OPEN_EXR'; sc.render.image_settings.color_depth = '32'; sc.render.filepath = raw
     bpy.ops.render.render(write_still=True)
     im = bpy.data.images.load(raw); w, h = im.size; a = np.empty(w * h * 4, 'f4'); im.pixels.foreach_get(a); a = a.reshape(h, w, 4)[..., :3]
     a = finish(a.reshape(h // 2, 2, w // 2, 2, 3).mean((1, 3)))
     p = bpy.data.images.new('仕上げ', w // 2, h // 2); p.colorspace_settings.name = 'sRGB'
-    p.pixels.foreach_set(np.dstack([a, np.ones(a.shape[:2])]).astype('f4').ravel()); p.filepath_raw = out; p.file_format = 'PNG'; p.save(); os.remove(raw)
+    p.pixels.foreach_set(np.dstack([a, np.ones(a.shape[:2])]).astype('f4').ravel()); p.filepath_raw = out; p.file_format = 'PNG'; p.save(); os.remove(raw); os.rmdir(room)
     return out

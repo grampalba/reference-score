@@ -30,9 +30,9 @@ def near(d): lo, hi = np.percentile(d, (1, 99)); return (d - lo) / max(hi - lo, 
 
 
 def compare(a, b, A, B, f, rows, most=5):
-    """a は見本、b はいまの、奥行きの推定。A・B・f・rows は whole.measure が返す物。返すのは、差の大きい場所の一覧と、差の絵（%。＋は手前）と、差の平均"""
+    """a は見本、b はいまの、奥行きの推定。A・B・f・rows は whole.measure が返す物。返すのは、差の大きい場所の一覧と、差の絵（%。＋は手前）と、差の平均（量れなかった時は None）"""
     H, W = a.shape; A, B = (i.repeat(f, 0).repeat(f, 1)[:H, :W] for i in (A, B)); m = near(a) & near(b) & (A == B) & ~np.isin(A, [r['id'] for r in rows if r.get('plain')]); D = np.zeros((H, W))      # 輪郭のずれは、形の点で見ているので、重なった所だけをくらべる
-    if m.sum() < H * W * .01: return [], D, 0.
+    if m.sum() < H * W * .01: return [], D, None      # くらべられる広さが無い
     x, y = b[m], a[m]; w = np.ones(len(x))
     for _ in range(12):      # 推定した奥行きは、倍率と基準の位置が絵ごとに違うので、そろえてからくらべる。大きく違う場所には、引っぱられないようにする
         X, Y = np.average(x, weights=w), np.average(y, weights=w); k = np.average((x - X) * (y - Y), weights=w) / max(np.average((x - X) ** 2, weights=w), 1e-12); e = np.abs(k * (x - X) + Y - y); w = 1 / np.maximum(e / max(1.5 * np.median(e), 1e-9), 1)
@@ -43,6 +43,9 @@ def compare(a, b, A, B, f, rows, most=5):
         v = float(D[z].mean())
         if abs(v) >= GAP: ys, xs = np.nonzero(z); out.append(dict(name=r['name'], gap=round(v, 1), box=[int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1], area=float(z.mean())))
     return sorted(out, key=lambda s: -abs(s['gap']) * s['area'] ** .5)[:most], D, float(np.abs(D[m]).mean())
+
+
+def summary(d): return '' if d['list'] else '量れなかった（2枚で重なる所が少なすぎる）' if d['mean'] is None else '大きな違いは見つからない'
 
 
 def words(s): return f"見本より{'手前に出ている' if s['gap'] > 0 else '奥へ引っこんでいる'}（奥行き全体の{abs(s['gap']):.0f}%）"

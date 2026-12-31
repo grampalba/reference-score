@@ -13,7 +13,7 @@ def step(photo, shot, dull, ok, lo=0.6, hi=1.75):
     """photo：見本、shot：いまの絵、dull：つやを切った絵
     返すのは、つやの地図に掛ける倍率と、肌の色の絵に掛ける倍率"""
     now = np.maximum(shot - dull, 0); g0 = lum(now)
-    c = now[ok & (g0 > .05)].mean(0); c = c / lum(c)            # つやの色（白に近い）
+    hot = ok & (g0 > .05); c = now[hot].mean(0) if hot.any() else np.ones(3, 'f4'); c = c / lum(c)      # つやの色（白に近い）。つやがどこにも無ければ、白とみなす
 
     # 見本の画素 ＝ a × まわりの皮膚の色合い r ＋ b × つやの色 c。b を最小二乗で解く
     r = soft(photo - soft(g0, ok, 60)[..., None] * c, ok, 60)

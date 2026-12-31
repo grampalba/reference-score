@@ -2,8 +2,13 @@
 
 不合格にするのは、向きごとの全体の点か、自分で囲んだ場所の点が下がった時だけ。自動で分けた場所は、1か所を直すと
 まわりも動くので、下がっても知らせるだけにする（作者の版の並びでは、1か所の5点の下がりで不合格にすると、良くなった版まで、ほとんど全部はじいた）"""
+import hashlib
 import json
+import os
+import re
+import shlex
 import shutil
+import tempfile
 import time
 from pathlib import Path
 
@@ -34,54 +39,73 @@ def judge(rows, best):
 
 
 def settle(out, rows, shots, files, note, off):
-    """いまの版をくらべて、良くなっていれば out/best/ に残す。off は、絵全体の位置がずれているか"""
-    home, best = Path(out) / 'best', read(out); moved = None
-    if all(r[k] in (None, 100) for r in rows for k in ('shape', 'color')): return dict(state='保留', why=['見本と同じ絵を量ったので、いちばん良い版としては残さない'], down=[])
-    if off: return dict(state='保留', why=['絵全体の位置がずれている。先に位置を直す'], down=[])
-    if best and mark(best['rows']) != mark(rows):
-        if mark(best['rows']) & mark(rows): return dict(state='保留', why=[f"いちばん良い版とは、量った向きや場所がちがう（良い版: {'、'.join(views(best['rows']))}）。同じ組み合わせで量る"], down=[])
-        moved = Path(out) / time.strftime('best-%Y%m%d-%H%M%S'); home.rename(moved); best = None      # 見本や範囲が変わった。前の良い版は、別の名前で残す
-    state, why, down = judge(rows, best['rows']) if best else ('最初', [f'前の良い版は、見本か範囲がちがうので、{moved} へ移した'] if moved else [], [])
-    if state in ('最初', '採用'): save(home, rows, shots, files, note)
-    return dict(state=state, why=why, down=down)
+    """いまの版をくらべて、良くなっていれば out/best/ に残す。良い版は、見本・向き・囲んだ場所の組み合わせごとに、別々に持つ。off は、絵全体の位置がずれているか"""
+    now = mark(rows); old = boxes(out); same = next(((p, b) for p, b in old if mark(b['rows']) == now), None); wide = next((b for _, b in old if mark(b['rows']) > now), None)
+    hold = lambda *why: dict(state='保留', why=list(why), down=[], box=same and same[0].name)
+    if all(r[k] in (None, 100) for r in rows for k in ('shape', 'color')): return hold('見本と同じ絵を量ったので、いちばん良い版としては残さない')
+    if off: return hold('絵全体の位置がずれている。先に位置を直す')
+    if not same and wide: return hold(f"いちばん良い版より、量った向きや場所が少ない（良い版: {'、'.join(views(wide['rows']))}）。同じ組み合わせで量る")
+    box, best = same or (Path(out) / 'best' / (re.sub(r'[^\w-]+', '_', views(rows)[0])[:40] + '-' + hashlib.sha256(repr(sorted(now)).encode()).hexdigest()[:8]), None)
+    state, why, down = judge(rows, best['rows']) if best else ('最初', [], [])
+    if state == '採用' and len(files) < len(best['files']): return hold(*why, 'ただし、良い版といっしょに残したファイル（' + '、'.join(Path(k['path']).name for k in best['files']) + f'）より、今回 --file で渡された数が少ない（{len(files)}個）。残した物を失わないように、良い版は入れ替えていない。--file を付けて量り直す')
+    if state in ('最初', '採用'): save(box, rows, shots, files, note)
+    return dict(state=state, why=why, down=down, box=box.name)
 
 
-def read(out): p = Path(out) / 'best/best.json'; return json.loads(p.read_text('utf-8')) if p.exists() else None
+def boxes(out): return [(p.parent, json.loads(p.read_text('utf-8'))) for p in sorted((Path(out) / 'best').glob('*/best.json')) if not p.parent.name.startswith('.')]
 
 
-def copy(a, b): shutil.copytree(a, b) if Path(a).is_dir() else shutil.copy2(a, b)
+def read(out, box): return next((b for p, b in boxes(out) if p.name == box), None)
 
 
-def save(home, rows, shots, files, note):
-    new = home.with_name('best.new'); shutil.rmtree(new, ignore_errors=True); new.mkdir(parents=True); kept = {}
-    for kind, q in (('shots', shots), ('files', files)):
-        kept[kind] = [dict(path=str(Path(p).resolve()), copy=f'{kind}/{i + 1}_{Path(p).name}') for i, p in enumerate(q)]; (new / kind).mkdir()
-        for k in kept[kind]: copy(k['path'], new / k['copy'])
-    (new / 'best.json').write_text(json.dumps(dict(time=time.strftime('%Y-%m-%d %H:%M:%S'), note=note, **kept, rows=rows), ensure_ascii=False, indent=1), 'utf-8')
-    if home.exists(): shutil.rmtree(home)      # 写し終えてから、入れ替える
-    new.rename(home)
+def save(box, rows, shots, files, note):
+    if box.exists() and not (box / 'best.json').exists(): raise SystemExit(f'{box} に、この道具の物ではない物が入っている。別の --out を使う')
+    box.parent.mkdir(parents=True, exist_ok=True); new = Path(tempfile.mkdtemp(prefix='.new-', dir=box.parent)); kept = {}
+    try:
+        for kind, q in (('shots', shots), ('files', files)):
+            kept[kind] = [dict(path=str(Path(p).resolve()), copy=f'{kind}/{i + 1}_{Path(p).name}') for i, p in enumerate(q)]; (new / kind).mkdir()
+            for k in kept[kind]: shutil.copy2(k['path'], new / k['copy'])
+        (new / 'best.json').write_text(json.dumps(dict(time=time.strftime('%Y-%m-%d %H:%M:%S'), note=note, **kept, rows=rows), ensure_ascii=False, indent=1), 'utf-8')
+    except OSError as e: shutil.rmtree(new); raise SystemExit(f'いちばん良い版を残せなかった。前の良い版は、そのまま: {e}')
+    if not box.exists(): new.rename(box); return
+    was = new.with_name(new.name.replace('.new-', '.old-')); past = json.loads((box / 'best.json').read_text('utf-8')); box.rename(was); new.rename(box)      # 写し終えてから、入れ替える
+    for f in [was / 'best.json'] + [was / kind / Path(k['copy']).name for kind in ('shots', 'files') for k in past[kind]]: f.unlink(missing_ok=True)      # 消すのは、この道具が入れた物だけ
+    for d in (was / 'shots', was / 'files', was):
+        try: d.rmdir()
+        except OSError: pass
+    if was.exists(): was.rename(was.with_name('ほかの物-' + was.name[5:]))
 
 
-def back(out):
-    """--file で渡されたファイルを、いちばん良い版へ戻す。戻す前のファイルは out/undone/ に残す"""
-    best = read(out)
-    if not best: raise SystemExit(f'戻す版が無い: {Path(out) / "best"}')
-    if not best['files']: raise SystemExit(f"残してあるのは絵だけ: {Path(out) / 'best/shots'}\n作るのに使ったファイルも戻したい時は、点をつける時に --file キャラ.blend のように渡しておく")
-    keep = Path(out) / time.strftime('undone/%Y%m%d-%H%M%S'); keep.mkdir(parents=True); done = []
-    for k in best['files']:
-        p, src = Path(k['path']), Path(out) / 'best' / k['copy']
-        if p.exists(): copy(p, keep / src.name)
-        if p.is_dir(): shutil.rmtree(p)
-        p.parent.mkdir(parents=True, exist_ok=True); copy(src, p); done.append(str(p))
-    return best, done, keep
+def back(out, files, past):
+    """名前を渡されたファイルだけを、いちばん良い版へ戻す。戻す先は、記録ではなく、渡された名前で決める（記録が書きかえられていても、ほかの場所を触らない）。戻す前のファイルは out/undone/ に残す"""
+    want = [Path(f).resolve() for f in dict.fromkeys(files)]; have = {p.name: (p, b) for p, b in boxes(out) if b['files'] and {str(w) for w in want} <= {k['path'] for k in b['files']}}
+    if not want or not have:
+        can = [f"  {b['time']} {b['note']}: " + ' '.join('--file ' + shlex.quote(k['path']) for k in b['files']) for _, b in boxes(out) if b['files']]
+        raise SystemExit(('戻すファイルを --file で渡す' if not want else 'そのファイルを残した版が無い') + '。何も変えていない。' + ('戻せる物:\n' + '\n'.join(can) if can else '点をつける時に --file で渡したファイルだけを戻せる'))
+    box, best = next((have[h['box']] for h in reversed(past) if h.get('box') in have), None) or list(have.values())[-1]; plan = [(box / next(k['copy'] for k in best['files'] if k['path'] == str(w)), w) for w in want]
+    for src, w in plan:
+        if not src.is_file() or src.resolve().parent != (box / 'files').resolve(): raise SystemExit(f'残したはずのコピーが無い: {src}。何も変えていない')
+        if w.exists() and not w.is_file(): raise SystemExit(f'ファイルではない物に変わっている: {w}。何も変えていない')
+    (Path(out) / 'undone').mkdir(exist_ok=True); keep = Path(tempfile.mkdtemp(prefix=time.strftime('%Y%m%d-%H%M%S-'), dir=Path(out) / 'undone')); ready, done = [], []
+    try:
+        for i, (src, w) in enumerate(plan):      # 先に全部を写し終えて、いまの物も残してから、入れ替える
+            w.parent.mkdir(parents=True, exist_ok=True); tmp = w.with_name(f'.{w.name}.{keep.name}'); ready.append((tmp, w, keep / f'{i + 1}_{w.name}')); shutil.copy2(src, tmp)
+            if w.exists(): shutil.copy2(w, ready[-1][2])
+        for tmp, w, was in ready: os.replace(tmp, w); done.append((w, was))
+    except OSError as e:
+        for w, was in done: shutil.copy2(was, w) if was.exists() else w.unlink()
+        raise SystemExit(f'戻せなかったので、もとのままにした: {e}')
+    finally:
+        for tmp, *_ in ready: tmp.unlink(missing_ok=True)
+    return best, [str(w) for w in want], keep
 
 
 def stop(past, rows, goal, limit, patience):
     """止める理由。続けてよければ None。past は、いまの回まで入った、これまでの記録"""
-    start = max((i for i, h in enumerate(past) if h.get('judge') == '最初'), default=None)
+    past = [h for h in past if h.get('box') == past[-1].get('box')]; start = max((i for i, h in enumerate(past) if h.get('judge') == '最初'), default=None)
     if start is None: return None
     run = past[start:]; state = [h.get('judge') for h in run if h.get('judge') != '保留']; idle = len(state) - 1 - max(i for i, s in enumerate(state) if s in ('最初', '採用'))
     if run[-1].get('judge') not in ('保留', '不合格') and all(round(mean([r for r in rows if r['view'] == v])) >= goal if whole else all(round(points(r) or 0) >= r['goal'] for r in rows if r['view'] == v) for v, whole in {r['view']: r['whole'] for r in rows}.items()): return f'目標に届いた（全体{goal}点以上）。見本と並べて、目で確かめる'
-    if len(run) >= limit: return f'{len(run)}回直した（上限は{limit}回）'
+    if len(run) >= limit: return f'最初の版から{len(run)}回量った（上限は{limit}回）'
     if idle >= patience: return f'{idle}回続けて、いちばん良い版を超えていない。同じ直し方をやめる'
     return None

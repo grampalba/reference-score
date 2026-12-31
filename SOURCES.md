@@ -6,7 +6,7 @@
 
 | 名前 | ライセンス | 使った所 |
 | --- | --- | --- |
-| [Khronos ToneMapping（PBR Neutral）](https://github.com/KhronosGroup/ToneMapping) | Apache-2.0（`licenses/apache-2.0.txt`） | `blender/tone.py` の `shoulder`。元の式をPythonに書き直し、暗い所の色を引く段を省いた |
+| [Khronos ToneMapping（PBR Neutral）](https://github.com/KhronosGroup/ToneMapping) | Apache-2.0（`licenses/apache-2.0.txt`）。Copyright 2024 The Khronos Group, Inc. | `blender/tone.py` の `shoulder`。もとは [`pbrNeutral.glsl`](https://github.com/KhronosGroup/ToneMapping/blob/main/PBR_Neutral/pbrNeutral.glsl)。元の式をPythonに書き直し、暗い所の色を引く段を省いた |
 | [mesh-2-hair](https://github.com/vibegameengine/mesh-2-hair) | MIT（`licenses/mesh-2-hair.txt`） | `blender/strands.py` の、毛先へ向けて房を寄せる考え方 |
 | [Nobody](https://github.com/EddizEge/nobody) | MIT（`licenses/nobody.txt`） | `blender/skin.py` の、つやを2層にする考え方と、一部の数値 |
 
@@ -28,4 +28,9 @@
 | [SciPy](https://scipy.org/) | BSD-3-Clause | `blender/strands.py` |
 | [OpenCV](https://github.com/opencv/opencv) | Apache-2.0。Python用の `opencv-python` はMITで、中にLGPL-2.1のFFmpegなどが入っている | `blender/split.py`（つやと皮膚の色を分ける時だけ） |
 
-`docs/recipe.md` の髪の章に出てくる [AnyHair](https://github.com/baitouwuya/any-hair)（Apache-2.0）は、元の制作で使った道具です。コードはこのリポジトリに入っていません。ほかの道具とモデルは、その章にURLを書きました。使う前に、それぞれのライセンスを見てください。
+`docs/recipe.md` の髪の章に出てくる [AnyHair](https://github.com/baitouwuya/any-hair)（Apache-2.0）は、元の制作で使った道具です。コードはこのリポジトリに入っていません。ほかに名前が出てくる次の物も、入っていません。使う前に、それぞれの配布元でライセンスを見てください。
+
+- [GNM](https://github.com/google/GNM)（[モデル](https://huggingface.co/google/gnm-v4)）、[GLR](https://huggingface.co/google/glr-v4)：頭の形と、顔の目印
+- [BodyParts3D](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html)：骨のデータ。配る時は、決められた名前の表示が要る
+- [ThreadFit](https://github.com/ycwdjb599-hub/ThreadFit)：布の計算。付いてくる服や動きの見本は、コードと別の条件
+- [Handcraft](https://github.com/kevintngo/handcraft)：手の動き
