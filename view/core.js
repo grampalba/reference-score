@@ -1,4 +1,4 @@
-// 見本を100点として、いまの絵の「形」と「色」を量る。mihon/measure.py と同じ計算
+// 見本を100点として、いまの絵の「形」と「色」を量る。refscore/measure.py と同じ計算
 // 絵は {w, h, data}。data は RGBA の並び（canvas の getImageData と同じ）
 const Core = (() => {
   const SIZE = 1500, FINE = 1.2, STEEP = 4;

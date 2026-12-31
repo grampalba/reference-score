@@ -11,7 +11,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mihon import measure as M  # noqa: E402
+from refscore import measure as M  # noqa: E402
 
 SKIN, GOLD, BACK = (.91, .75, .66), (.78, .60, .30), (.80, .82, .85)
 

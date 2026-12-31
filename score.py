@@ -18,11 +18,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from mihon import align as A
-from mihon import measure as M
-from mihon import report as R
-from mihon import spots as S
-from mihon import whole as W
+from refscore import align as A
+from refscore import measure as M
+from refscore import report as R
+from refscore import spots as S
+from refscore import whole as W
 
 
 def picture(path): im = Image.open(path).convert('RGBA'); return Image.alpha_composite(Image.new('RGBA', im.size, 'white'), im).convert('RGB')      # 透明な所は白にする

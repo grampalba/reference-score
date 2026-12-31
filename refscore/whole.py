@@ -9,7 +9,7 @@ import math
 
 import numpy as np
 
-from mihon.measure import STEEP, points, shift, smooth, to_lab
+from refscore.measure import STEEP, points, shift, smooth, to_lab
 
 LONG = 800          # 長い辺を、この大きさまで縮めて量る
 CELL = 12           # 粒の大きさ（縮めた絵の画素）

@@ -5,7 +5,7 @@
 import numpy as np
 from PIL import Image
 
-from mihon.measure import smooth, to_lab
+from refscore.measure import smooth, to_lab
 
 STEP = 1.0025                                                     # 大きさをさがす、いちばん細かい刻み
 ROUNDS = ((160, 8, 18, .25), (400, 2, 4, .02), (800, 1, 2, .006))  # 長い辺、大きさの刻み（STEP の何乗か）、前後に何刻み、位置をさがす広さ（長い辺に対する割合）

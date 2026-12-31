@@ -19,7 +19,7 @@
 
 ## コードを変える時
 
-- 点の計算は、Python（`mihon/measure.py`・`mihon/whole.py`）と、ブラウザ（`view/core.js`・`view/whole.js`）の両方にある。片方を変えたら、もう片方も同じに直す。`tests/` が一致を確かめる。位置のずれを量る `mihon/align.py` と、差の大きい所をさがす `mihon/spots.py` は、Pythonだけにある。
+- 点の計算は、Python（`refscore/measure.py`・`refscore/whole.py`）と、ブラウザ（`view/core.js`・`view/whole.js`）の両方にある。片方を変えたら、もう片方も同じに直す。`tests/` が一致を確かめる。位置のずれを量る `refscore/align.py` と、差の大きい所をさがす `refscore/spots.py` は、Pythonだけにある。
 - 点を上げる目的で、計算、合格の点、範囲を変えない。
 - `blender/` の値を変える時は、描いた絵を見比べてから決める。
 - 変えたら `python -m unittest discover -s tests` を通す。

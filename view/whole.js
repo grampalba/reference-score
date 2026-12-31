@@ -1,4 +1,4 @@
-// 見本の絵を、色のまとまりで場所に分けて、絵全体に点をつける。mihon/whole.py と同じ計算（説明もそちら）
+// 見本の絵を、色のまとまりで場所に分けて、絵全体に点をつける。refscore/whole.py と同じ計算（説明もそちら）
 const Whole = (() => {
   const C0 = typeof module !== 'undefined' ? require('./core.js') : Core;
   const LONG = 800, CELL = 12, SOFT = 1.5, JOIN = 2.4, LEAST = .0012, THIN = 5, REACH = 4, FAR = .4, DRIFT = 15, PLAIN = 4, STEEP = 4;

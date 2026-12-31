@@ -1,4 +1,4 @@
-"""仕上げの式。明るい所だけを丸める。x は線形の色（縦, 横, 3）。もとは Khronos PBR Neutral（SOURCES.md）"""
+"""仕上げの式。明るい所だけを丸める。x は線形の色（縦, 横, 3）。もとは Khronos PBR Neutral（Apache-2.0）。Python に書き直し、暗い所の色を引く段を省いた（SOURCES.md）"""
 import numpy as np
 
 

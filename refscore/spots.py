@@ -1,11 +1,11 @@
 """見本との色の差が大きい所を、場所の分け方に頼らずに、画素から直接さがす
 
-mihon/whole.py の点は「場所ごとに、良くなったか」を見る物。こちらは「どこから見ればよいか」を、差の大きい順に並べる物。
+refscore/whole.py の点は「場所ごとに、良くなったか」を見る物。こちらは「どこから見ればよいか」を、差の大きい順に並べる物。
 場所にまとめられて点に出にくい傷や、見本に無い物、足りない物も、色の差があれば出てくる。点には数えない"""
 import numpy as np
 
-from mihon.measure import smooth, to_lab
-from mihon.whole import shrink, word
+from refscore.measure import smooth, to_lab
+from refscore.whole import shrink, word
 
 BLUR = .004         # くらべる前のならし（長い辺に対する割合）。輪郭が1画素ずれただけの所を、拾わない
 GAP = 10            # 色の差（ΔE）が、これより大きい画素を拾う

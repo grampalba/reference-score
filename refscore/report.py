@@ -7,9 +7,9 @@ from html import escape
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from mihon import spots as S
-from mihon.measure import points
-from mihon.whole import mean
+from refscore import spots as S
+from refscore.measure import points
+from refscore.whole import mean
 
 BOTH, REF, NOW = (63, 157, 74), (220, 59, 52), (36, 117, 216)      # 重なり、見本だけ、いまだけ（view/pick.css と同じ）
 

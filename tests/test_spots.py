@@ -10,8 +10,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from mihon import spots as S  # noqa: E402
-from mihon import whole as W  # noqa: E402
+from refscore import spots as S  # noqa: E402
+from refscore import whole as W  # noqa: E402
 
 
 def scene(x=200, tint=(.2, .45, .2), extra=False):
