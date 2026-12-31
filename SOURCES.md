@@ -11,6 +11,8 @@
 | [Nobody](https://github.com/EddizEge/nobody) | MIT（`licenses/nobody.txt`） | `blender/skin.py` の、つやを2層にする考え方と、一部の数値 |
 | [AnyHair](https://github.com/baitouwuya/any-hair) | Apache-2.0（`licenses/apache-2.0.txt`。Copyright 2026 baitouwuya） | 元の制作で、毛の根もとの場所と重なりの計算に使った。このリポジトリにコードは入っていない |
 
+`mihon/spots.py` は、2枚の絵の差をOpenCVで測って悪い所を示すやり方（[Jackさんの紹介](https://x.com/Jackmudr/status/2138045397004390723)）を参考に、NumPyだけで書きました。OpenCVのコードは入っておらず、点をつける道具を動かすのにOpenCVは要りません。
+
 `samples/` の絵は、`blender/demo.py` で描いたマネキンです。実在の人や、既存のキャラクターは使っていません。
 
 ## 動かす時に使う物（入っていません）
@@ -21,6 +23,6 @@
 | [NumPy](https://numpy.org/) | BSD-3-Clause | 点の計算 |
 | [Pillow](https://python-pillow.org/) | MIT-CMU | 絵の読み書き |
 | [SciPy](https://scipy.org/) | BSD-3-Clause | `blender/strands.py` |
-| [OpenCV](https://opencv.org/) | Apache-2.0 | `blender/split.py` |
+| [OpenCV](https://github.com/opencv/opencv) | Apache-2.0。Python用の `opencv-python` はMITで、中にLGPL-2.1のFFmpegなどが入っている | `blender/split.py`（つやと皮膚の色を分ける時だけ） |
 
 `docs/recipe.md` に出てくる道具とモデルは、その章にURLを書きました。使う前に、それぞれのライセンスを見てください。

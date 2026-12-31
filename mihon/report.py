@@ -7,6 +7,7 @@ from html import escape
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from mihon import spots as S
 from mihon.measure import points
 from mihon.whole import mean
 
@@ -20,7 +21,7 @@ h2{font-size:22px;margin:44px 0 0}article{display:grid;grid-template-columns:min
 h3{font-size:19px;margin:0 0 10px;overflow-wrap:anywhere}.pt{display:grid;grid-template-columns:2em auto 1fr;gap:10px;align-items:baseline;margin:0 0 4px}.pt b{font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}.pt s{text-decoration:none;color:var(--soft);font-variant-numeric:tabular-nums}
 .bar{height:6px;background:#cdcdcd;position:relative;margin:0 0 14px}.bar i{position:absolute;inset:0 auto 0 0;background:var(--soft)}.ok .bar.hit i,.bar.hit i{background:#3f9d4a}.bar:after{content:"";position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);left:var(--goal)}
 .tip{margin:0;font-size:15px}.all{margin:6px 0 12px}.all b{font-size:34px;line-height:1.1;margin-left:8px;font-variant-numeric:tabular-nums}figure{margin:0}figure img{display:block;width:100%;height:auto;max-height:78vh;object-fit:contain;object-position:left top}figcaption{display:grid;grid-template-columns:repeat(3,1fr);font-size:14px;color:var(--soft)}
-table{border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}.wide{overflow-x:auto}td,th{padding:6px 18px 6px 0;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;font-weight:400}th{color:var(--soft);font-size:14px}
+.gap{margin:28px 0 10px}.gaps{margin:12px 0 0;padding-left:1.8em;font-size:15px}table{border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}.wide{overflow-x:auto}td,th{padding:6px 18px 6px 0;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;font-weight:400}th{color:var(--soft);font-size:14px}
 @media(max-width:760px){article{grid-template-columns:minmax(0,1fr)}}"""
 
 
@@ -52,6 +53,16 @@ def chart(ref, now, A, B, f, rows, goal=90, most=1500):
     return im
 
 
+def heat(ref, now, e, spots, f, most=1500):
+    """差の図。見本、いま、色の差の濃さと順番を、横に並べる"""
+    H, W = ref.shape[:2]; g = np.clip(e / 40, 0, 1)[..., None] ** .7; g = g.repeat(f, 0).repeat(f, 1)[:H, :W]; m = now.mean(2, keepdims=True).repeat(3, 2) * 110 + 135; m = m * (1 - g) + np.array(REF) * g
+    s = np.full((H, max(W // 80, 4), 3), 230, 'u1'); im = Image.fromarray(np.hstack([(ref * 255).round().astype('u1'), s, (now * 255).round().astype('u1'), s, m.astype('u1')])); k = most / im.width; im = im.resize((most, round(im.height * k)), Image.LANCZOS); d, font = ImageDraw.Draw(im), ImageFont.load_default(17)
+    for q in reversed(spots):
+        for side in (0, 1, 2): o = side * (W + s.shape[1]); d.rectangle([(v + (0 if i % 2 else o)) * k for i, v in enumerate(q['box'])], outline=NOW, width=2)
+        x, y = (q['box'][0] + 2 * (W + s.shape[1])) * k, q['box'][1] * k; d.text((x + 3, max(y - 9, 9)), str(q['rank']), font=font, fill='white', stroke_width=3, stroke_fill=NOW, anchor='lm')
+    return im
+
+
 def total(rows, view):
     q = [r for r in rows if r['view'] == view and r['whole']]; now = mean(q); old = mean([dict(r, **r['before']) for r in q]) if all(r.get('before') for r in q) else None
     return f'{old:.0f} → {now:.0f}点' if old is not None and round(old) != round(now) else f'{now:.0f}点'
@@ -62,7 +73,7 @@ def change(r, k):
     old = (r.get('before') or {}).get(k); return f'{old:.0f} → {r[k]:.0f}点' if old is not None and round(old) != round(r[k]) else f'{r[k]:.0f}点'
 
 
-def write(out, rows, pics, maps, note, past):
+def write(out, rows, pics, maps, gaps, note, past):
     over = out / 'over'; over.mkdir(exist_ok=True); body, view = [], None
     for f in over.glob('*.jpg'): f.unlink()
 
@@ -73,6 +84,7 @@ def write(out, rows, pics, maps, note, past):
         if r['view'] != view:
             view = r['view']; body.append(f'<h2>{escape(view)}</h2>')
             if view in maps: body.append(f'<p class="all">全体 <b>{total(rows, view)}</b></p><figure><img src="{save(maps[view], view + "_全体")}" alt="見本、いま、点の地図"><figcaption><span>見本</span><span>いま</span><span>点の地図（緑は合格、赤は低いほど濃い）</span></figcaption></figure>')
+            if view in gaps and gaps[view]['list']: body.append(f'<h3 class="gap">見本との色の差が大きい所</h3><figure><img src="{save(gaps[view]["pic"], view + "_差")}" alt="見本、いま、差の図"><figcaption><span>見本</span><span>いま</span><span>差の図（赤いほど、差が大きい）</span></figcaption></figure><ol class="gaps">' + ''.join(f'<li>{escape(S.where(s))}：{escape(S.words(s))}</li>' for s in gaps[view]['list']) + '</ol>')
         src = save(pic, f"{r['view']}_{r['name']}"); pts = ''
         for k, n in (('shape', '形'), ('color', '色')):
             if r[k] is None: continue
