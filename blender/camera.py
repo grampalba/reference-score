@@ -12,3 +12,12 @@ def camera(W, H, F, cx=None, cy=None, name='見本のカメラ'):
     data.shift_x = (W / 2 - cx) / W
     data.shift_y = (cy - H / 2) / W      # 縦も、横幅 W で割る。縦で割ると、絵が上下にずれる
     return cam
+
+
+def settle(cam, W, scale, x, y):
+    """描いた絵の、絵全体のずれを、カメラで直す。W：絵の横幅（画素） scale, x, y：score.py が出すずれ（大きさ何倍、右へ何画素、下へ何画素）
+
+    正面から描く、平行な絵か望遠の絵で使う。向きや距離の違いは、これでは直らない"""
+    data = cam.data; data.sensor_fit = 'HORIZONTAL'
+    data.shift_x = (data.shift_x + x / W) / scale; data.shift_y = (data.shift_y - y / W) / scale
+    data.lens /= scale; data.ortho_scale *= scale
