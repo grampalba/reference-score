@@ -82,7 +82,7 @@ const Whole = (() => {
     return HUES.find(([d]) => q < d)[1];
   };
 
-  // 無地か。まん中の色から離れた画素が、1割より少ない
+  // 無地か。真ん中の色から離れた画素が、1割より少ない
   const flat = (L, A, id) => {
     const v = [[], [], []]; for (let i = 0; i < A.length; i++) if (A[i] === id) for (let q = 0; q < 3; q++) v[q].push(L[i * 3 + q]);
     const m = v.map(median); let far = 0; for (let i = 0; i < v[0].length; i++) far += Math.hypot(v[0][i] - m[0], v[1][i] - m[1], v[2][i] - m[2]) > PLAIN; return far / v[0].length < .1;

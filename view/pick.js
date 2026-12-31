@@ -24,7 +24,7 @@
     try {
       const p = await picture(url, file.name, kind === 'now' ? S.ref : null); await busy(kind === 'now' ? '点をつけています' : '見本を、場所に分けています');
       if (kind === 'now') { S.now = p; S.res = Whole.measure(S.auto, p); if (S.mode === 'look') S.view = 'over'; say(TIPS[S.mode]); all(); }
-      else { if (S.trial) { S.areas = []; S.past = []; S.sel = -1; } Object.assign(S, { ref: p, now: null, res: null, pick: null, trial: '', fit: true, view: 'over', auto: Whole.read(p) }); mode('look'); all(); say('続けて、いまの絵を置くと、点がつく'); }
+      else { if (S.trial) { S.areas = []; S.past = []; S.sel = -1; } Object.assign(S, { ref: p, now: null, res: null, pick: null, trial: '', fit: true, view: 'over', auto: Whole.read(p) }); mode('look'); all(); say('続けて、いまの絵を置くと、点がつきます'); }
     } catch (e) { say(e.say || `「${file.name}」を絵として読めません`); }
     URL.revokeObjectURL(url);
   };
@@ -43,7 +43,7 @@
   const keep = () => { S.past.push(JSON.stringify([S.areas, S.sel])); if (S.past.length > 60) S.past.shift(); };
   const undo = () => { if (S.draft?.length) { S.draft.pop(); return draw(); } const p = S.past.pop(); if (p) { [S.areas, S.sel] = JSON.parse(p); all(); } };
 
-  // ---- 量る
+  // ---- 測る
   const measure = i => { S.got[i] = ready(S.areas[i]) ? Core.measure(S.ref, S.now, S.areas[i]) : null; };
   const map = () => S.sel < 0 && S.pick === null && S.res;      // 何も選んでいない間は、点の地図を見せる
   const paint = () => {
@@ -51,7 +51,7 @@
     if (S.sel < 0) return ground(im, t);
     for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) d[i + c] = d[i + c] * .35 + 160;
     S.got.forEach((r, i) => {
-      if (!r || !S.areas[i].part.length) return;      // 色だけを量る場所は、塗らない
+      if (!r || !S.areas[i].part.length) return;      // 色だけを測る場所は、塗らない
       const { box: [x0, y0, bw, bh], ref: A, now: B } = r[1];
       for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
         const p = y * bw + x, m = A[p] && (!B || B[p]) ? 'both' : A[p] ? 'ref' : B?.[p] ? 'now' : null; if (m) d.set(RGB[m], ((y + y0) * w + x + x0) * 4);
@@ -144,7 +144,7 @@
       li.append(b); if (S.res && Math.round(Core.points(r)) < PASS) li.append(el('p', { className: 'hint', textContent: Core.advice(r).join('、') })); return li;
     }));
   };
-  const TIPS = { draw: '量りたい部品を、少し広めに囲む。最初の点を押すと閉じる', part: '部品の色を押す。明るい所、暗い所、中間の3か所くらい', other: '部品でない色を押す。となりの肌や、背景など', look: '' };
+  const TIPS = { draw: '測りたい部品を、少し広めに囲む。最初の点を押すと閉じる', part: '部品の色を押す。明るい所、暗い所、中間の3か所くらい', other: '部品でない色を押す。となりの肌や、背景など', look: '' };
   const mode = m => { S.draft = m === 'draw' ? [] : null; S.hover = null; S.mode = m; if ((m === 'part' || m === 'other') && S.view === 'over') S.view = 'ref'; say(TIPS[m]); panel(); draw(); };
   const start = (redo = null) => { S.redo = redo; S.pick = null; S.view = 'ref'; mode('draw'); cv.focus(); };
   const close = () => {

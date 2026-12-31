@@ -1,4 +1,4 @@
-"""見本との色の差が大きい所を、場所の分け方に頼らずに、画素から直接さがす
+"""見本との色の差が大きい所を、場所の分け方に頼らずに、画素から直接探す
 
 refscore/whole.py の点は「場所ごとに、良くなったか」を見る物。こちらは「どこから見ればよいか」を、差の大きい順に並べる物。
 場所にまとめられて点に出にくい傷や、見本に無い物、足りない物も、色の差があれば出てくる。点には数えない"""
@@ -7,9 +7,9 @@ import numpy as np
 from refscore.measure import smooth, to_lab
 from refscore.whole import shrink, word
 
-BLUR = .004         # くらべる前のならし（長い辺に対する割合）。輪郭が1画素ずれただけの所を、拾わない
+BLUR = .004         # 比べる前のならし（長い辺に対する割合）。輪郭が1画素ずれただけの所を、拾わない
 GAP = 10            # 色の差（ΔE）が、これより大きい画素を拾う
-OTHER = 18          # 色の差が、平均でこれより大きければ、色の呼び名でくらべる
+OTHER = 18          # 色の差が、平均でこれより大きければ、色の呼び名で比べる
 
 
 def opened(z):
@@ -19,7 +19,7 @@ def opened(z):
 
 
 def lumps(z):
-    """つながった画素（ななめも）に、同じ番号をつける。0 は、拾わなかった所"""
+    """つながった画素（斜めも）に、同じ番号をつける。0 は、拾わなかった所"""
     h, w = z.shape; edge = np.diff(np.pad(z.astype('i1'), [(0, 0), (1, 1)]), axis=1); ys, x0 = np.nonzero(edge == 1); x1 = np.nonzero(edge == -1)[1]; root = list(range(len(ys)))      # 横にならんだ画素の列ごとにまとめて、上の行とつなぐ
     def top(i):
         while root[i] != i: root[i] = root[root[i]]; i = root[i]
@@ -47,7 +47,7 @@ def find(ref, now, A, rows, most=10):
 
 
 def words(s):
-    """何が違うかを、言葉にする。色の呼び名が変わるほど差が大きければ、部品が無いか、ずれている"""
+    """何が違うかを、言葉にする。色の呼び名が変わるほど差が大きければ、部品がないか、ずれている"""
     if s['ref'] != s['now'] and s['gap'] >= OTHER: return f"見本は{s['ref']}、いまは{s['now']}"
     return '、'.join(f'{plus if s[k] > 0 else minus}（{s[k]:+.1f}）' for k, plus, minus in (('light', '明るすぎる', '暗すぎる'), ('red', '赤みが強い', '赤みが足りない'), ('yellow', '黄みが強い', '黄みが足りない')) if abs(s[k]) >= 1.5)
 

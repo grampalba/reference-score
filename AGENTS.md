@@ -9,7 +9,7 @@
 1. `score.py 見本.png いまの絵.png` を動かし、最後に「注意: 絵全体が見本からずれている」が出ていないかを見る。
 2. 出ていたら、部品には触らず、先にずれを直す。その回の点は、報告にも、直す場所を決めるのにも使わない。
    - 自分で描いた3Dの絵：カメラを直して描き直す（`blender/camera.py` の `settle`）。
-   - 描き直せない絵：`--align` を付けて量る。絵のファイルは変わらない。
+   - 描き直せない絵：`--align` を付けて測る。絵のファイルは変わらない。
 3. もう一度動かし、注意が消えてから、「見本との色の差が大きい所」と点の低い場所を見て、直し始める。
 4. カメラは最初に合わせて固定する。部品を直すたびに合わせ直さない。固定したあとで注意が出たら、カメラが動いたか、大きな部品（髪や服の外形）の形が違うかの、どちらかを確かめる。
 
@@ -19,7 +19,7 @@
 
 ## コードを変える時
 
-- 点の計算は、Python（`refscore/measure.py`・`refscore/whole.py`）と、ブラウザ（`view/core.js`・`view/whole.js`）の両方にある。片方を変えたら、もう片方も同じに直す。`tests/` が一致を確かめる。位置のずれを量る `refscore/align.py` と、差の大きい所をさがす `refscore/spots.py`、良い版を残して判定する `refscore/keep.py`、奥行きの `refscore/depth.py` は、Pythonだけにある。
+- 点の計算は、Python（`refscore/measure.py`・`refscore/whole.py`）と、ブラウザ（`view/core.js`・`view/whole.js`）の両方にある。片方を変えたら、もう片方も同じに直す。`tests/` が一致を確かめる。位置のずれを測る `refscore/align.py` と、差の大きい所を探す `refscore/spots.py`、良い版を残して判定する `refscore/keep.py`、奥行きの `refscore/depth.py` は、Pythonだけにある。
 - 点を上げる目的で、計算、合格の点、判定の境目、範囲を変えない。
 - `blender/` の値を変える時は、描いた絵を見比べてから決める。
 - 変えたら `python -m unittest discover -s tests` を通す。

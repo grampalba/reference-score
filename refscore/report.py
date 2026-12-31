@@ -31,14 +31,14 @@ h3{font-size:19px;margin:0 0 10px;overflow-wrap:anywhere}.pt{display:grid;grid-t
 def triple(ref, now, mark, gap=8, most=1500):
     """見本・いま・重ねた図を、範囲のまわりだけ切り出して、横に並べる"""
     x0, y0, x1, y1 = mark['box']; a, b = ((i[y0:y1, x0:x1] * 255).round().astype('u1') for i in (ref, now)); m = (a * .35 + 160).astype('u1'); A, B, z = mark['ref'], mark['now'], mark['area']
-    if not mark['whole']: m[A & B], m[A & ~B], m[B & ~A] = BOTH, REF, NOW      # 色だけを量る場所は、塗らない
+    if not mark['whole']: m[A & B], m[A & ~B], m[B & ~A] = BOTH, REF, NOW      # 色だけを測る場所は、塗らない
     p = np.pad(z, 1); edge = z & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]); m[edge] = 30      # 囲んだ線
     s = np.full((a.shape[0], gap, 3), 230, 'u1'); im = Image.fromarray(np.hstack([a, s, b, s, m])); k = min(most / im.width, 3)
     return im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
 
 
 def place(A, B, f, g, size):
-    """自動で分けた場所 g の印を、もとの大きさに広げて、まわりだけ切り出す"""
+    """自動で分けた場所 g の印を、元の大きさに広げて、まわりだけ切り出す"""
     H, W = size[:2]; ys, xs = np.nonzero((A == g) | (B == g)); y0, x0 = max(ys.min() - 8, 0), max(xs.min() - 8, 0); y1, x1 = min(ys.max() + 9, A.shape[0]), min(xs.max() + 9, A.shape[1]); box = (x0 * f, y0 * f, min(x1 * f, W), min(y1 * f, H))
     a, b = ((i[y0:y1, x0:x1] == g).repeat(f, 0).repeat(f, 1)[:box[3] - box[1], :box[2] - box[0]] for i in (A, B)); return dict(box=box, ref=a, now=b, area=np.zeros_like(a), whole=False)
 
@@ -67,7 +67,7 @@ def heat(ref, now, e, spots, f, most=1500):
 
 
 def relief(ref, now, e, places, most=1500):
-    """奥行きの図。見本、いま、差（赤は手前へ出ている、青は奥へ引っこんでいる）を、横に並べる"""
+    """奥行きの図。見本、いま、差（赤は手前に出ている、青は奥へ引っこんでいる）を、横に並べる"""
     H, W = ref.shape[:2]; g = (np.clip(np.abs(e) / 25, 0, 1) ** .7)[..., None]; m = now.mean(2, keepdims=True).repeat(3, 2) * 110 + 135; m = m * (1 - g) + np.where(e[..., None] > 0, np.array(REF), np.array(NOW)) * g
     s = np.full((H, max(W // 80, 4), 3), 230, 'u1'); im = Image.fromarray(np.hstack([(ref * 255).round().astype('u1'), s, (now * 255).round().astype('u1'), s, m.astype('u1')])); k = most / im.width; im = im.resize((most, round(im.height * k)), Image.LANCZOS); d, font = ImageDraw.Draw(im), ImageFont.load_default(17)
     for q in places: x = ((q['box'][0] + q['box'][2]) / 2 + 2 * (W + s.shape[1])) * k; y = (q['box'][1] + q['box'][3]) / 2 * k; d.text((x, y), f"{q['gap']:+.0f}%", font=font, fill='white', stroke_width=3, stroke_fill=(20, 20, 20), anchor='mm')
@@ -80,7 +80,7 @@ def total(rows, view):
 
 
 def change(r, k):
-    """「48 → 90」の形。前の点が無ければ、いまの点だけ"""
+    """「48 → 90」の形。前の点がなければ、いまの点だけ"""
     old = (r.get('before') or {}).get(k); return f'{old:.0f} → {r[k]:.0f}点' if old is not None and round(old) != round(r[k]) else f'{r[k]:.0f}点'
 
 
@@ -98,7 +98,7 @@ def write(out, rows, pics, maps, gaps, note, past, says=()):
             view = r['view']; body.append(f'<h2>{escape(view)}</h2>')
             if view in maps: body.append(f'<p class="all">全体 <b>{total(rows, view)}</b></p><figure><img src="{save(maps[view], view + "_全体")}" alt="見本、いま、点の地図"><figcaption><span>見本</span><span>いま</span><span>点の地図（緑は合格、赤は低いほど濃い）</span></figcaption></figure>')
             if view in gaps and gaps[view]['list']: body.append(f'<h3 class="gap">見本との色の差が大きい所</h3><figure><img src="{save(gaps[view]["pic"], view + "_差")}" alt="見本、いま、差の図"><figcaption><span>見本</span><span>いま</span><span>差の図（赤いほど、差が大きい）</span></figcaption></figure><ol class="gaps">' + ''.join(f'<li>{escape(S.where(s))}：{escape(S.words(s))}</li>' for s in gaps[view]['list']) + '</ol>')
-            if 'depth' in gaps.get(view, {}): d = gaps[view]['depth']; body.append(f'<h3 class="gap">奥行き（AIの推定。点には数えない）</h3><figure><img src="{save(d["pic"], view + "_奥行き")}" alt="見本、いま、奥行きの差"><figcaption><span>見本</span><span>いま</span><span>赤は手前へ出ている、青は奥へ引っこんでいる</span></figcaption></figure><ol class="gaps">' + (''.join(f'<li>{escape(s["name"])}：{escape(D.words(s))}</li>' for s in d['list']) or f'<li>{D.summary(d)}</li>') + '</ol>')
+            if 'depth' in gaps.get(view, {}): d = gaps[view]['depth']; body.append(f'<h3 class="gap">奥行き（AIの推定。点には数えない）</h3><figure><img src="{save(d["pic"], view + "_奥行き")}" alt="見本、いま、奥行きの差"><figcaption><span>見本</span><span>いま</span><span>赤は手前に出ている、青は奥へ引っこんでいる</span></figcaption></figure><ol class="gaps">' + (''.join(f'<li>{escape(s["name"])}：{escape(D.words(s))}</li>' for s in d['list']) or f'<li>{D.summary(d)}</li>') + '</ol>')
         src = save(pic, f"{r['view']}_{r['name']}"); pts = ''
         for k, n in (('shape', '形'), ('color', '色')):
             if r[k] is None: continue
@@ -111,6 +111,6 @@ def write(out, rows, pics, maps, gaps, note, past, says=()):
             q = [q for q in h['rows'] if q['view'] == n[0] and q['whole'] and q['ruler'] == ruler.get(n[0])]
             return one(h, n) if n[1] else f'{mean(q):.0f}' if q else ''
         ruler = {r['view']: r['ruler'] for r in rows if r['whole']}; one = lambda h, n: next((' / '.join('—' if q[k] is None else f'{q[k]:.0f}' for k in ('shape', 'color')) for q in h['rows'] if (q['view'], q['name']) == n), '')
-        table = '<h2>これまでの点（囲んだ場所は、形 / 色）</h2><div class="wide"><table><tr><th>時刻</th>' + ''.join(f'<th>{escape(b or a + " 全体")}</th>' for a, b in names) + '<th>判定</th><th>直した事</th></tr>' + ''.join(f'<tr><td>{escape(str(h["time"])[5:16])}</td>' + ''.join(f'<td>{cell(h, n)}</td>' for n in names) + f'<td>{escape(str(h.get("judge", "")))}</td><td>{escape(h["note"])}</td></tr>' for h in past[-20:]) + '</table></div>'
+        table = '<h2>これまでの点（囲んだ場所は、形 / 色）</h2><div class="wide"><table><tr><th>時刻</th>' + ''.join(f'<th>{escape(b or a + " 全体")}</th>' for a, b in names) + '<th>判定</th><th>直したこと</th></tr>' + ''.join(f'<tr><td>{escape(str(h["time"])[5:16])}</td>' + ''.join(f'<td>{cell(h, n)}</td>' for n in names) + f'<td>{escape(str(h.get("judge", "")))}</td><td>{escape(h["note"])}</td></tr>' for h in past[-20:]) + '</table></div>'
     key = ''.join(f'<i style="background:rgb{c}"></i>{n}' for c, n in ((BOTH, '重なり'), (REF, '見本だけ'), (NOW, 'いまだけ')))
     log.write_text(json.dumps(made, ensure_ascii=False), 'utf-8'); (out / 'index.html').write_text(f'<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{ok}／{len(rows)}か所が合格</title><style>{CSS}</style><main><h1>{len(rows)}か所のうち、{ok}か所が合格</h1>{"".join(f"<p class=judge>{escape(s)}</p>" for s in says)}<p class="key">{escape(note)}{key}</p>{"".join(body)}{table}</main></html>', 'utf-8')

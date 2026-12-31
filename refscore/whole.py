@@ -11,16 +11,16 @@ import numpy as np
 
 from refscore.measure import STEEP, points, shift, smooth, to_lab
 
-LONG = 800          # 長い辺を、この大きさまで縮めて量る
+LONG = 800          # 長い辺を、この大きさまで縮めて測る
 CELL = 12           # 粒の大きさ（縮めた絵の画素）
 SOFT = 1.5          # 場所を分ける前のならし
 JOIN = 2.4          # つなぐ強さ。大きいほど、場所は少なく大きくなる
 LEAST = .0012       # これより小さい場所（絵全体に対する割合）は、となりへ入れる
 THIN = 5            # これより細い場所（画素）は、輪郭のにじみとみて、となりへ入れる
-REACH = 4           # いまの絵で、何粒先まで動いた部品をさがすか
+REACH = 4           # いまの絵で、何粒先まで動いた部品を探すか
 FAR = .4            # 1画素はなれることを、色の差いくつ分と数えるか
 DRIFT = 15          # 部品の色が、見本からどこまでずれていても、同じ部品とみなすか
-PLAIN = 4           # 背景の9割が、まん中の色からこの差（ΔE）に収まっていれば、無地とみなす
+PLAIN = 4           # 背景の9割が、真ん中の色からこの差（ΔE）に収まっていれば、無地とみなす
 
 
 def shrink(a):
@@ -110,7 +110,7 @@ def name(ys, xs, h, w, c):
 
 
 def spot(ys, xs):
-    """その場所のまん中に、いちばん近い画素（x, y）。点を書く所"""
+    """その場所の真ん中に、いちばん近い画素（x, y）。点を書く所"""
     k = np.argmin((ys - ys.mean()) ** 2 + (xs - xs.mean()) ** 2); return [int(xs[k]), int(ys[k])]
 
 
@@ -140,7 +140,7 @@ def measure(ref, now=None):
         r = dict(name=t if used[t] == 1 else f'{t}{used[t]}', id=g, area=float(z.mean()), plain=plain, spot=spot(ys, xs), shape=None, color=None, light=None, red=None, yellow=None, left=None, right=None, top=None, bottom=None)
         if now is not None:
             y = B == g; both = z & y; r['shape'] = float(100 * both.sum() / (z | y).sum()); r.update({k: None if v is None else v * f for k, v in shift(z, y).items()})
-            on = both if both.sum() >= .2 * z.sum() else z; d = (wide[1] - wide[0])[on]      # 部品が見つからない時は、もとの場所の色をくらべる
+            on = both if both.sum() >= .2 * z.sum() else z; d = (wide[1] - wide[0])[on]      # 部品が見つからない時は、もとの場所の色を比べる
             r['color'] = float(max(100 - STEEP * np.linalg.norm(d, axis=1).mean(), 0)); r['light'], r['red'], r['yellow'] = map(float, d.mean(0))
         rows.append(r)
     return rows, A, B, f

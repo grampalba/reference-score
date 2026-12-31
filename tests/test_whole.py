@@ -45,9 +45,9 @@ class Whole(unittest.TestCase):
         r = W.measure(a, shapes(tint=(.6, .12, .12)))[0]; self.assertGreater(r[red]['shape'], 97); self.assertLess(r[red]['color'], 70); self.assertLess(r[red]['light'], -4); self.assertGreater(low(r[blue]), 98)
         r = W.measure(a, shapes(lost=True))[0]; self.assertLess(low(r[blue]), 10); self.assertGreater(low(r[red]), 98)
 
-    @unittest.skipUnless(shutil.which('node'), 'node が無い')
+    @unittest.skipUnless(shutil.which('node'), 'node がない')
     def test_browser_gives_the_same(self):
-        """ブラウザの計算（view/whole.js）と、同じ場所に分かれ、同じ点になる。2倍に広げた絵（縮めて量る）でも"""
+        """ブラウザの計算（view/whole.js）と、同じ場所に分かれ、同じ点になる。2倍に広げた絵（縮めて測る）でも"""
         a, b = load('ref'), load('before'); big = lambda i: i[:501, :431].repeat(2, 0).repeat(2, 1)[:-1]
         for a, b in ((a, b), (big(a), big(b))):
             with tempfile.TemporaryDirectory() as d:

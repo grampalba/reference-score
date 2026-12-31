@@ -1,10 +1,10 @@
-"""見本を100点として、いまの絵の「形」と「色」を量る。view/core.js と同じ計算（tests/ で、同じ点になることを確かめている）
+"""見本を100点として、いまの絵の「形」と「色」を測る。view/core.js と同じ計算（tests/ で、同じ点になることを確かめている）
 
 絵は、縦 x 横 x 3 の sRGB（0〜1）。範囲（area）は、次の辞書。
   points  囲んだ角の座標 [[x, y], ...]。見本の画素
-  part    部品の色（'#rrggbb'）。1つも無ければ、範囲の中を全部くらべる
+  part    部品の色（'#rrggbb'）。1つもなければ、範囲の中を全部比べる
   other   部品ではない色。肌、背景、となりの部品など
-  blur    色をくらべる前のならし。毛や布は 6、肌のように平らな所は 2.5"""
+  blur    色を比べる前のならし。毛や布は 6、肌のように平らな所は 2.5"""
 import math
 
 import numpy as np
@@ -42,7 +42,7 @@ def hexes(cs):
 
 
 def inside(points, x0, y0, w, h):
-    """囲んだ範囲の中か（画素のまん中で決める）"""
+    """囲んだ範囲の中か（画素の真ん中で決める）"""
     x = np.arange(x0, x0 + w)[None] + .5; y = np.arange(y0, y0 + h)[:, None] + .5; z = np.zeros((h, w), bool)
     for (ax, ay), (bx, by) in zip(points, points[1:] + points[:1]):
         if ay != by: z ^= ((ay > y) != (by > y)) & (x < (bx - ax) * (y - ay) / (by - ay) + ax)
@@ -50,7 +50,7 @@ def inside(points, x0, y0, w, h):
 
 
 def is_part(lab, part, other):
-    """部品の色と、部品ではない色の、どちらに近いか"""
+    """部品の色と、部品でない色の、どちらに近いか"""
     near = lambda cs: np.min([((lab - c) ** 2).sum(-1) for c in hexes(cs)], 0)
     return near(part) < near(other)
 
@@ -74,7 +74,7 @@ def measure(ref, now, area):
     x1, y1 = min(math.ceil(max(xs)) + pad, W), min(math.ceil(max(ys)) + pad, H)
     a, b = (np.asarray(i[y0:y1, x0:x1], float) for i in (ref, now)); z = inside(pts, x0, y0, x1 - x0, y1 - y0)
     if area.get('part'):
-        if not area.get('other'): raise ValueError(f"「{area['name']}」に、部品ではない色（other）がない")
+        if not area.get('other'): raise ValueError(f"「{area['name']}」に、部品でない色（other）がない")
         A, B = (is_part(to_lab(smooth(i, fine)), area['part'], area['other']) & z for i in (a, b)); shape = True
     else: A, B, shape = z, z, False
     both, either = A & B, A | B

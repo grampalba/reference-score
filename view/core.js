@@ -1,4 +1,4 @@
-// 見本を100点として、いまの絵の「形」と「色」を量る。refscore/measure.py と同じ計算
+// 見本を100点として、いまの絵の「形」と「色」を測る。refscore/measure.py と同じ計算
 // 絵は {w, h, data}。data は RGBA の並び（canvas の getImageData と同じ）
 const Core = (() => {
   const SIZE = 1500, FINE = 1.2, STEEP = 4;
@@ -67,7 +67,7 @@ const Core = (() => {
     return { left, right, top, bottom };
   };
 
-  // now が無い時は、見本の中で部品がどこに見つかったか（印だけ）を返す
+  // now がない時は、見本の中で部品がどこに見つかったか（印だけ）を返す
   const measure = (ref, now, area) => {
     const k = Math.max(ref.w, ref.h) / SIZE, fine = FINE * k, wide = (area.blur ?? 6) * k, pad = Math.ceil(3 * Math.max(fine, wide)) + 2;
     const xs = area.points.map(p => p[0]), ys = area.points.map(p => p[1]);

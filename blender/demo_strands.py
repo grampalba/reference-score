@@ -7,7 +7,7 @@ import numpy as np
 
 import strands
 
-HEAD, SIZE = np.array([0, 0, 1.36]), np.array([.074, .092, .112])      # 頭のまん中と、半径（m）
+HEAD, SIZE = np.array([0, 0, 1.36]), np.array([.074, .092, .112])      # 頭の真ん中と、半径（m）
 
 
 def surface(a0, a1, fall, long, short=None, lift=.007, rows=48, cols=40):

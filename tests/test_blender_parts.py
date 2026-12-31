@@ -1,4 +1,4 @@
-"""blender/ のうち、普通の Python で動く部品の試験。scipy と opencv が無い時は、その分を飛ばす"""
+"""blender/ のうち、普通の Python で動く部品の試験。scipy と opencv がない時は、その分を飛ばす"""
 import importlib.util
 import sys
 import unittest
@@ -18,10 +18,10 @@ class Parts(unittest.TestCase):
         x = np.linspace(0, 6, 400)[:, None, None] * np.ones(3); y = tone.shoulder(x); low = x[..., 0] <= .76
         self.assertTrue(np.array_equal(x[low], y[low])); self.assertLess(y.max(), 1); self.assertTrue((np.diff(y[:, 0, 0]) > 0).all())
 
-    @unittest.skipUnless(has('cv2'), 'opencv が無い')
+    @unittest.skipUnless(has('cv2'), 'opencv がない')
     def test_split_closes_the_gap(self):
-        """つやと皮膚の色がちがう絵を、6回の直しで見本へ近づける。明るいつやの量も、本当の量に近づく
-        （一面にうすく乗ったつやは、皮膚の色と見分けられないので、量らない）"""
+        """つやと皮膚の色が違う絵を、6回の直しで見本へ近づける。明るいつやの量も、本当の量に近づく
+        （一面にうすく乗ったつやは、皮膚の色と見分けられないので、測らない）"""
         import split
         h, w = 160, 200; y, x = np.mgrid[:h, :w]; ball = lambda cx, cy, s: np.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (2 * s * s))[..., None]
         base = np.array([.42, .24, .17]) * (1 + .15 * ball(60, 90, 40)); shine = .30 * ball(110, 70, 30) + .04; white = np.array([1.02, 1., .97])
@@ -30,7 +30,7 @@ class Parts(unittest.TestCase):
             shot = skin + gloss * white; gap.append(np.abs(photo - shot).mean()); g, c = split.step(photo, shot.astype('f4'), skin.astype('f4'), ok); gloss = gloss * g[..., None]; skin = skin * c
         self.assertLess(gap[-1], gap[0] * .02, gap); self.assertLess(off(), first * .65)
 
-    @unittest.skipUnless(has('scipy'), 'scipy が無い')
+    @unittest.skipUnless(has('scipy'), 'scipy がない')
     def test_strands(self):
         """根もとは面の上にあり、毛先はそろわず、浮き毛が付く"""
         import demo_strands
