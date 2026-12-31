@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR GPL-3.0-or-later
 """髪の材質（Principled Hair BSDF の Huang モデル）"""
 import math
 

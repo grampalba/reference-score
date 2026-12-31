@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR GPL-3.0-or-later
 """肌の材質。粗さの違う2層のつやと、皮膚の中で散る光"""
 import bpy
 

@@ -249,4 +249,9 @@ GUIDE.md を読んで、そのとおりに進めてください。見本の絵�
 
 ## ライセンス
 
-MITです。ただし、`blender/tone.py` の `shoulder` は、KhronosのコードをもとにしたApache-2.0の部分です。もとにした物と、その条件は `SOURCES.md` に書きました。
+MITです。次の2つだけ、条件が違います。
+
+- **`blender/` のコード**：MITか、GPL（バージョン3以降）の、好きなほうで使えます。Blender本体がGPLなので、どちらでも選べるようにしました（全文は `licenses/gpl-3.0.txt`）
+- **`blender/tone.py` の `shoulder`**：KhronosのコードをもとにしたApache-2.0の部分です
+
+もとにした物と、その条件は `SOURCES.md` に書きました。

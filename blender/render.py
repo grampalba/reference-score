@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR GPL-3.0-or-later
 """描画の設定と、描いて仕上げるまで"""
 import os
 import tempfile

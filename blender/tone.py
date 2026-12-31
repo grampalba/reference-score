@@ -1,8 +1,9 @@
+# SPDX-License-Identifier: (MIT OR GPL-3.0-or-later) AND Apache-2.0
 """仕上げの式。明るい所だけを丸める。x は線形の色（縦, 横, 3）。もとは Khronos PBR Neutral。Python に書き直し、暗い所の色を引く段を省いた（SOURCES.md）
 
 shoulder のもと: https://github.com/KhronosGroup/ToneMapping/blob/main/PBR_Neutral/pbrNeutral.glsl
 Copyright 2024 The Khronos Group, Inc.
-SPDX-License-Identifier: Apache-2.0（全文は licenses/apache-2.0.txt）"""
+shoulder だけは、Apache-2.0（全文は licenses/apache-2.0.txt）"""
 import numpy as np
 
 

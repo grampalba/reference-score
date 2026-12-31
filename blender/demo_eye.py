@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR GPL-3.0-or-later
 """目を1つ描く。角膜（eye.py）の奥の虹彩が、黒くつぶれずに見えるかを確かめる
 blender -b --factory-startup --python blender/demo_eye.py -- out/eye.png [--turn 25] [--size 400]"""
 import argparse

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR GPL-3.0-or-later
 """のっぺらぼうのマネキンに髪をのせて、1枚描く。このフォルダの部品（カメラ、光、肌、髪、仕上げ）を全部通す見本
 blender -b --factory-startup --python blender/demo.py -- out/hair.npz out/demo.png [--dark 髪の濃さ] [--size 600] [--samples 64] [--gpu]"""
 import argparse

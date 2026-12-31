@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR GPL-3.0-or-later
 """見本との差を「つや」と「皮膚の色」に分ける。普通の Python で動かす（numpy と opencv-python）。絵は全部、線形の色（float）"""
 import cv2, numpy as np
 

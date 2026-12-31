@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR GPL-3.0-or-later
 """髪の面から毛を生やし、毛すじ → 房 → 交わり → 浮き毛の順に整える。
 普通の Python で動かす（numpy と scipy）。長さの単位は全部 m
 

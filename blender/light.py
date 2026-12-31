@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR GPL-3.0-or-later
 """顔をねらう、四角い面の光"""
 import math
 

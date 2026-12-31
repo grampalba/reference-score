@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR GPL-3.0-or-later
 """見本の絵と、Blender のカメラをぴったり重ねる"""
 import bpy
 

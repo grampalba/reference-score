@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR GPL-3.0-or-later
 """角膜の材質。虹彩は、この奥に別の面として置く"""
 import bpy
 

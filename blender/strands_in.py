@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR GPL-3.0-or-later
 """毛の表（strands.npz）を、Blender の毛にする"""
 import bpy
 import numpy as np

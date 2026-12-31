@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT OR GPL-3.0-or-later
 """マネキンの髪の面を作り、毛の表にする（普通の Python で動かす）
 python3 blender/demo_strands.py out/hair.npz [--fall 毛先のふくらみ m] [--long 肩からの長さ m] [--count 本数]"""
 import argparse
