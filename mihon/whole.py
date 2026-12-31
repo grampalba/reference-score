@@ -20,6 +20,7 @@ THIN = 5            # これより細い場所（画素）は、輪郭のにじ�
 REACH = 4           # いまの絵で、何粒先まで動いた部品をさがすか
 FAR = .4            # 1画素はなれることを、色の差いくつ分と数えるか
 DRIFT = 15          # 部品の色が、見本からどこまでずれていても、同じ部品とみなすか
+PLAIN = 4           # 背景の9割が、まん中の色からこの差（ΔE）に収まっていれば、無地とみなす
 
 
 def shrink(a):
@@ -89,7 +90,7 @@ def split(lab):
     return C, P, np.array([num.get(t, 0) for t in tops])
 
 
-HUES = ((48, '赤'), (85, 'だいだい'), (112, '黄'), (170, '緑'), (225, '青緑'), (312, '青'), (345, '紫'), (361, '赤'))
+HUES = ((48, '赤'), (85, 'だいだい'), (107, '黄'), (170, '緑'), (225, '青緑'), (312, '青'), (345, '紫'), (361, '赤'))
 
 
 def word(c):
@@ -97,7 +98,8 @@ def word(c):
     L, a, b = c; s = math.hypot(a, b); q = math.degrees(math.atan2(b, a)) % 360
     if s < 7: return '白' if L > 88 else '明るい灰' if L > 65 else '灰' if L > 35 else '黒'
     if L < 18: return '黒'
-    if 20 <= q < 95 and s < 45: return '肌色' if L > 60 else '茶' if L > 32 else 'こげ茶'
+    if 40 <= q < 107 and s < 14 and L > 88: return 'クリーム色'
+    if 20 <= q < 95 and s < 45: return ('肌色' if s < 30 else 'うすいだいだい') if L > 60 else '茶' if L > 32 else 'こげ茶'
     return next(n for d, n in HUES if q < d)
 
 
@@ -113,7 +115,9 @@ def spot(ys, xs):
 
 
 def mean(rows):
-    """絵全体の点。場所ごとの点（形と色の、低いほう）の平均。大きい場所ほど重く数える（面積の平方根）。すみの切れはしと顔を、同じ重さにしない"""
+    """絵全体の点。場所ごとの点（形と色の、低いほう）の平均。大きい場所ほど重く数える（面積の平方根）。すみの切れはしと顔を、同じ重さにしない。
+    無地の背景は、いつも満点に近く、全体を高く見せるだけなので、数えない"""
+    rows = [r for r in rows if not r.get('plain')] or rows
     w = [math.sqrt(r['area']) for r in rows]; return sum(points(r) * k for r, k in zip(rows, w)) / sum(w)
 
 
@@ -132,7 +136,8 @@ def measure(ref, now=None):
         z = A == g
         if not z.any(): continue
         ys, xs = np.nonzero(z); t = name(ys, xs, h, w, lab[z].mean(0)); used[t] = used.get(t, 0) + 1
-        r = dict(name=t if used[t] == 1 else f'{t}{used[t]}', id=g, area=float(z.mean()), spot=spot(ys, xs), shape=None, color=None, light=None, red=None, yellow=None, left=None, right=None, top=None, bottom=None)
+        plain = t.startswith('背景') and bool((np.linalg.norm(lab[z] - np.median(lab[z], 0), axis=1) > PLAIN).mean() < .1)
+        r = dict(name=t if used[t] == 1 else f'{t}{used[t]}', id=g, area=float(z.mean()), plain=plain, spot=spot(ys, xs), shape=None, color=None, light=None, red=None, yellow=None, left=None, right=None, top=None, bottom=None)
         if now is not None:
             y = B == g; both = z & y; r['shape'] = float(100 * both.sum() / (z | y).sum()); r.update({k: None if v is None else v * f for k, v in shift(z, y).items()})
             on = both if both.sum() >= .2 * z.sum() else z; d = (wide[1] - wide[0])[on]      # 部品が見つからない時は、もとの場所の色をくらべる

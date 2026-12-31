@@ -33,6 +33,11 @@ class Whole(unittest.TestCase):
     def test_better_picture_gets_more(self):
         a = load('ref') / 255; one, two = (W.mean(W.measure(a, load(n) / 255)[0]) for n in ('before', 'after')); self.assertGreater(two, one + 10)
 
+    def test_plain_background_is_not_counted(self):
+        a = np.ones((400, 400, 3)); a[120:280, 120:280] = .75, .2, .2; b = np.ones_like(a); b[120:280, 160:320] = .75, .2, .2
+        small, *_ = W.measure(a, b); wide = lambda i: np.pad(i, [(200, 200), (200, 200), (0, 0)], constant_values=1.); big, *_ = W.measure(wide(a), wide(b))
+        self.assertEqual([r['plain'] for r in small], [True, False]); self.assertLess(abs(W.mean(small) - W.mean(big)), 3)      # 余白を広げても、点は上がらない
+
     def test_only_the_changed_place_drops(self):
         """赤い丸だけを動かす・暗くする・青い四角を消す。変えた場所だけ、点が下がる"""
         a = shapes(); names = [r['name'] for r in W.measure(a, a)[0]]; self.assertEqual(len(names), 3); red = next(i for i, n in enumerate(names) if '赤' in n); blue = next(i for i, n in enumerate(names) if '青' in n)

@@ -1,7 +1,7 @@
 // 見本の絵を、色のまとまりで場所に分けて、絵全体に点をつける。mihon/whole.py と同じ計算（説明もそちら）
 const Whole = (() => {
   const C0 = typeof module !== 'undefined' ? require('./core.js') : Core;
-  const LONG = 800, CELL = 12, SOFT = 1.5, JOIN = 2.4, LEAST = .0012, THIN = 5, REACH = 4, FAR = .4, DRIFT = 15, STEEP = 4;
+  const LONG = 800, CELL = 12, SOFT = 1.5, JOIN = 2.4, LEAST = .0012, THIN = 5, REACH = 4, FAR = .4, DRIFT = 15, PLAIN = 4, STEEP = 4;
   const { smooth, lab, median, shift } = C0;
 
   const shrink = im => {
@@ -72,13 +72,20 @@ const Whole = (() => {
     return { C, P, group: tops.map(t => num.get(t) ?? 0) };
   };
 
-  const HUES = [[48, '赤'], [85, 'だいだい'], [112, '黄'], [170, '緑'], [225, '青緑'], [312, '青'], [345, '紫'], [361, '赤']];
+  const HUES = [[48, '赤'], [85, 'だいだい'], [107, '黄'], [170, '緑'], [225, '青緑'], [312, '青'], [345, '紫'], [361, '赤']];
   const word = ([L, a, b]) => {
     const s = Math.hypot(a, b), q = (Math.atan2(b, a) * 180 / Math.PI % 360 + 360) % 360;
     if (s < 7) return L > 88 ? '白' : L > 65 ? '明るい灰' : L > 35 ? '灰' : '黒';
     if (L < 18) return '黒';
-    if (q >= 20 && q < 95 && s < 45) return L > 60 ? '肌色' : L > 32 ? '茶' : 'こげ茶';
+    if (q >= 40 && q < 107 && s < 14 && L > 88) return 'クリーム色';
+    if (q >= 20 && q < 95 && s < 45) return L > 60 ? (s < 30 ? '肌色' : 'うすいだいだい') : L > 32 ? '茶' : 'こげ茶';
     return HUES.find(([d]) => q < d)[1];
+  };
+
+  // 無地か。まん中の色から離れた画素が、1割より少ない
+  const flat = (L, A, id) => {
+    const v = [[], [], []]; for (let i = 0; i < A.length; i++) if (A[i] === id) for (let q = 0; q < 3; q++) v[q].push(L[i * 3 + q]);
+    const m = v.map(median); let far = 0; for (let i = 0; i < v[0].length; i++) far += Math.hypot(v[0][i] - m[0], v[1][i] - m[1], v[2][i] - m[2]) > PLAIN; return far / v[0].length < .1;
   };
 
   // 見本を場所に分ける。何度でも使える
@@ -91,7 +98,8 @@ const Whole = (() => {
     at.forEach((r, id) => {
       if (!r.n) return; const y = r.y / r.n / h, x = r.x / r.n / w, c = word(r.c.map(v => v / r.n));
       const t = r.y0 === 0 && r.x0 === 0 && r.x1 === w - 1 ? '背景の' + c : (y < 1 / 3 ? '上' : y >= 2 / 3 ? '下' : '中') + (x < 1 / 3 ? '左' : x >= 2 / 3 ? '右' : '央') + 'の' + c; used[t] = (used[t] || 0) + 1;
-      rows.push({ id, name: used[t] === 1 ? t : t + used[t], area: r.n / (w * h), spot: r.spot, shape: null, color: null, light: null, red: null, yellow: null, left: null, right: null, top: null, bottom: null });
+      const plain = t.startsWith('背景') && flat(L, A, id);
+      rows.push({ id, name: used[t] === 1 ? t : t + used[t], area: r.n / (w * h), plain, spot: r.spot, shape: null, color: null, light: null, red: null, yellow: null, left: null, right: null, top: null, bottom: null });
     });
     return { a, w, h, f, L, C, P, group, A, n, rows };
   };
@@ -110,7 +118,8 @@ const Whole = (() => {
     });
     return { rows, B };
   };
-  const mean = rows => rows.reduce((s, r) => s + C0.points(r) * Math.sqrt(r.area), 0) / rows.reduce((s, r) => s + Math.sqrt(r.area), 0);
+  // 無地の背景は、いつも満点に近く、全体を高く見せるだけなので、数えない
+  const mean = all => { const some = all.filter(r => !r.plain), rows = some.length ? some : all; return rows.reduce((s, r) => s + C0.points(r) * Math.sqrt(r.area), 0) / rows.reduce((s, r) => s + Math.sqrt(r.area), 0); };
   return { read, measure, mean };
 })();
 if (typeof module !== 'undefined') module.exports = Whole;
