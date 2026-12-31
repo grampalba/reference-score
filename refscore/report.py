@@ -7,6 +7,7 @@ from html import escape
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from refscore import depth as D
 from refscore import spots as S
 from refscore.measure import points
 from refscore.whole import mean
@@ -21,7 +22,7 @@ h2{font-size:22px;margin:44px 0 0}article{display:grid;grid-template-columns:min
 h3{font-size:19px;margin:0 0 10px;overflow-wrap:anywhere}.pt{display:grid;grid-template-columns:2em auto 1fr;gap:10px;align-items:baseline;margin:0 0 4px}.pt b{font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}.pt s{text-decoration:none;color:var(--soft);font-variant-numeric:tabular-nums}
 .bar{height:6px;background:#cdcdcd;position:relative;margin:0 0 14px}.bar i{position:absolute;inset:0 auto 0 0;background:var(--soft)}.ok .bar.hit i,.bar.hit i{background:#3f9d4a}.bar:after{content:"";position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);left:var(--goal)}
 .tip{margin:0;font-size:15px}.all{margin:6px 0 12px}.all b{font-size:34px;line-height:1.1;margin-left:8px;font-variant-numeric:tabular-nums}figure{margin:0}figure img{display:block;width:100%;height:auto;max-height:78vh;object-fit:contain;object-position:left top}figcaption{display:grid;grid-template-columns:repeat(3,1fr);font-size:14px;color:var(--soft)}
-.gap{margin:28px 0 10px}.gaps{margin:12px 0 0;padding-left:1.8em;font-size:15px}table{border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}.wide{overflow-x:auto}td,th{padding:6px 18px 6px 0;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;font-weight:400}th{color:var(--soft);font-size:14px}
+.judge{margin:8px 0 0;white-space:pre-wrap}.judge:first-of-type{font-weight:700;font-size:19px}.gap{margin:28px 0 10px}.gaps{margin:12px 0 0;padding-left:1.8em;font-size:15px}table{border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}.wide{overflow-x:auto}td,th{padding:6px 18px 6px 0;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap;font-weight:400}th{color:var(--soft);font-size:14px}
 @media(max-width:760px){article{grid-template-columns:minmax(0,1fr)}}"""
 
 
@@ -63,6 +64,14 @@ def heat(ref, now, e, spots, f, most=1500):
     return im
 
 
+def relief(ref, now, e, places, most=1500):
+    """奥行きの図。見本、いま、差（赤は手前へ出ている、青は奥へ引っこんでいる）を、横に並べる"""
+    H, W = ref.shape[:2]; g = (np.clip(np.abs(e) / 25, 0, 1) ** .7)[..., None]; m = now.mean(2, keepdims=True).repeat(3, 2) * 110 + 135; m = m * (1 - g) + np.where(e[..., None] > 0, np.array(REF), np.array(NOW)) * g
+    s = np.full((H, max(W // 80, 4), 3), 230, 'u1'); im = Image.fromarray(np.hstack([(ref * 255).round().astype('u1'), s, (now * 255).round().astype('u1'), s, m.astype('u1')])); k = most / im.width; im = im.resize((most, round(im.height * k)), Image.LANCZOS); d, font = ImageDraw.Draw(im), ImageFont.load_default(17)
+    for q in places: x = ((q['box'][0] + q['box'][2]) / 2 + 2 * (W + s.shape[1])) * k; y = (q['box'][1] + q['box'][3]) / 2 * k; d.text((x, y), f"{q['gap']:+.0f}%", font=font, fill='white', stroke_width=3, stroke_fill=(20, 20, 20), anchor='mm')
+    return im
+
+
 def total(rows, view):
     q = [r for r in rows if r['view'] == view and r['whole']]; now = mean(q); old = mean([dict(r, **r['before']) for r in q]) if all(r.get('before') for r in q) else None
     return f'{old:.0f} → {now:.0f}点' if old is not None and round(old) != round(now) else f'{now:.0f}点'
@@ -73,7 +82,7 @@ def change(r, k):
     old = (r.get('before') or {}).get(k); return f'{old:.0f} → {r[k]:.0f}点' if old is not None and round(old) != round(r[k]) else f'{r[k]:.0f}点'
 
 
-def write(out, rows, pics, maps, gaps, note, past):
+def write(out, rows, pics, maps, gaps, note, past, says=()):
     over = out / 'over'; over.mkdir(exist_ok=True); body, view = [], None
     for f in over.glob('*.jpg'): f.unlink()
 
@@ -85,6 +94,7 @@ def write(out, rows, pics, maps, gaps, note, past):
             view = r['view']; body.append(f'<h2>{escape(view)}</h2>')
             if view in maps: body.append(f'<p class="all">全体 <b>{total(rows, view)}</b></p><figure><img src="{save(maps[view], view + "_全体")}" alt="見本、いま、点の地図"><figcaption><span>見本</span><span>いま</span><span>点の地図（緑は合格、赤は低いほど濃い）</span></figcaption></figure>')
             if view in gaps and gaps[view]['list']: body.append(f'<h3 class="gap">見本との色の差が大きい所</h3><figure><img src="{save(gaps[view]["pic"], view + "_差")}" alt="見本、いま、差の図"><figcaption><span>見本</span><span>いま</span><span>差の図（赤いほど、差が大きい）</span></figcaption></figure><ol class="gaps">' + ''.join(f'<li>{escape(S.where(s))}：{escape(S.words(s))}</li>' for s in gaps[view]['list']) + '</ol>')
+            if 'depth' in gaps.get(view, {}): d = gaps[view]['depth']; body.append(f'<h3 class="gap">奥行き（AIの推定。点には数えない）</h3><figure><img src="{save(d["pic"], view + "_奥行き")}" alt="見本、いま、奥行きの差"><figcaption><span>見本</span><span>いま</span><span>赤は手前へ出ている、青は奥へ引っこんでいる</span></figcaption></figure><ol class="gaps">' + (''.join(f'<li>{escape(s["name"])}：{escape(D.words(s))}</li>' for s in d['list']) or '<li>大きな違いは見つからない</li>') + '</ol>')
         src = save(pic, f"{r['view']}_{r['name']}"); pts = ''
         for k, n in (('shape', '形'), ('color', '色')):
             if r[k] is None: continue
@@ -97,6 +107,6 @@ def write(out, rows, pics, maps, gaps, note, past):
             q = [q for q in h['rows'] if q['view'] == n[0] and q['whole'] and q['ruler'] == ruler.get(n[0])]
             return one(h, n) if n[1] else f'{mean(q):.0f}' if q else ''
         ruler = {r['view']: r['ruler'] for r in rows if r['whole']}; one = lambda h, n: next((' / '.join('—' if q[k] is None else f'{q[k]:.0f}' for k in ('shape', 'color')) for q in h['rows'] if (q['view'], q['name']) == n), '')
-        table = '<h2>これまでの点（囲んだ場所は、形 / 色）</h2><div class="wide"><table><tr><th>時刻</th>' + ''.join(f'<th>{escape(b or a + " 全体")}</th>' for a, b in names) + '<th>直した事</th></tr>' + ''.join(f'<tr><td>{h["time"][5:16]}</td>' + ''.join(f'<td>{cell(h, n)}</td>' for n in names) + f'<td>{escape(h["note"])}</td></tr>' for h in past[-20:]) + '</table></div>'
+        table = '<h2>これまでの点（囲んだ場所は、形 / 色）</h2><div class="wide"><table><tr><th>時刻</th>' + ''.join(f'<th>{escape(b or a + " 全体")}</th>' for a, b in names) + '<th>判定</th><th>直した事</th></tr>' + ''.join(f'<tr><td>{h["time"][5:16]}</td>' + ''.join(f'<td>{cell(h, n)}</td>' for n in names) + f'<td>{h.get("judge", "")}</td><td>{escape(h["note"])}</td></tr>' for h in past[-20:]) + '</table></div>'
     key = ''.join(f'<i style="background:rgb{c}"></i>{n}' for c, n in ((BOTH, '重なり'), (REF, '見本だけ'), (NOW, 'いまだけ')))
-    (out / 'index.html').write_text(f'<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{ok}／{len(rows)}か所が合格</title><style>{CSS}</style><main><h1>{len(rows)}か所のうち、{ok}か所が合格</h1><p class="key">{escape(note)}{key}</p>{"".join(body)}{table}</main></html>', 'utf-8')
+    (out / 'index.html').write_text(f'<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{ok}／{len(rows)}か所が合格</title><style>{CSS}</style><main><h1>{len(rows)}か所のうち、{ok}か所が合格</h1>{"".join(f"<p class=judge>{escape(s)}</p>" for s in says)}<p class="key">{escape(note)}{key}</p>{"".join(body)}{table}</main></html>', 'utf-8')

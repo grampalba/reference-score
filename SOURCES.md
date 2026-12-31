@@ -10,7 +10,7 @@
 | [mesh-2-hair](https://github.com/vibegameengine/mesh-2-hair) | MIT（`licenses/mesh-2-hair.txt`） | `blender/strands.py` の、毛先へ向けて房を寄せる考え方 |
 | [Nobody](https://github.com/EddizEge/nobody) | MIT（`licenses/nobody.txt`） | `blender/skin.py` の、つやを2層にする考え方と、一部の数値 |
 
-`refscore/spots.py` は、2枚の絵の差をOpenCVで測って悪い所を示すやり方（[Jackさんの紹介](https://x.com/Jackmudr/status/2138045397004390723)）を参考に、NumPyだけで書きました。OpenCVのコードは入っておらず、点をつける道具を動かすのにOpenCVは要りません。
+`refscore/spots.py` は、2枚の絵の差をOpenCVで測って悪い所を示すやり方（[Jackさんの紹介](https://x.com/Jackmudr/status/2138045397004390723)）を参考に、NumPyだけで書きました。いちばん良い版を残して戻す、上限の回数を決めて止める、奥行きも見る、という進め方（`refscore/keep.py`、`refscore/depth.py`）も、同じ紹介を参考にしました。OpenCVのコードは入っておらず、点をつける道具を動かすのにOpenCVは要りません。
 
 `blender/` のコードは、BlenderのPythonの機能を使います。Blender本体はGPLですが、MITはGPLと両立するライセンスです（[GNUの一覧](https://www.gnu.org/licenses/license-list.html#Expat)）。
 
@@ -23,6 +23,8 @@
 | [Blender 5.3.1](https://www.blender.org/) | GPL | `blender/` の描画 |
 | [NumPy](https://numpy.org/) | BSD-3-Clause | 点の計算 |
 | [Pillow](https://python-pillow.org/) | MIT-CMU | 絵の読み書き |
+| [Depth Anything V2 Small](https://huggingface.co/depth-anything/Depth-Anything-V2-Small-hf) | Apache-2.0（同じ名前でも、BaseとLargeは商用に使えない別の条件） | `score.py --depth` の、奥行きの推定 |
+| [PyTorch](https://pytorch.org/)・[Transformers](https://github.com/huggingface/transformers) | PyTorchはBSD-3-Clauseが中心で、配布物にはApache-2.0などの部品も入っている。TransformersはApache-2.0 | 同上 |
 | [SciPy](https://scipy.org/) | BSD-3-Clause | `blender/strands.py` |
 | [OpenCV](https://github.com/opencv/opencv) | Apache-2.0。Python用の `opencv-python` はMITで、中にLGPL-2.1のFFmpegなどが入っている | `blender/split.py`（つやと皮膚の色を分ける時だけ） |
 
