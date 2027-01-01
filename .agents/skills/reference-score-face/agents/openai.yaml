@@ -1,4 +1,4 @@
 interface:
-  display_name: "顔の比較・Reference Score"
-  short_description: "眉や目元などの形と色を部位別に採点し、90点を目標に修正と再評価を行う"
-  default_prompt: "$reference-score-face で顔の評価対象を明記し、部位ごとの点数と重ね合わせから修正の要否と方針を示してください。編集を依頼した場合は90点を目標に修正と再採点を繰り返してください。"
+  display_name: "顔の評価チェックリスト・Reference Score"
+  short_description: "眉や目頭などを向きと左右ごとに列挙し、採点結果と照合して評価漏れを示す"
+  default_prompt: "$reference-score-face で顔の評価対象を部位ごとに明記し、採点結果と照合して未評価・要確認の部位と理由を一覧にしてください。"
