@@ -1,0 +1,4 @@
+interface:
+  display_name: "顔の比較・Reference Score"
+  short_description: "原画とVRMの顔を重ね、目頭やアイラインを含む部位ごとに差を確認"
+  default_prompt: "$reference-score-face で原画と3Dの顔を比較し、目元と輪郭の重ね合わせを表示してください。"
