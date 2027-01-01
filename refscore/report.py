@@ -84,7 +84,7 @@ def change(r, k):
     old = (r.get('before') or {}).get(k); return f'{old:.0f} → {r[k]:.0f}点' if old is not None and round(old) != round(r[k]) else f'{r[k]:.0f}点'
 
 
-def write(out, rows, pics, maps, gaps, note, past, says=(), face=None):
+def write(out, rows, pics, maps, gaps, note, past, says=()):
     over = out / 'over'; over.mkdir(exist_ok=True); body, view = [], None
     log, made = over / 'list.json', []
     try: old = json.loads(log.read_text('utf-8'))
@@ -94,35 +94,6 @@ def write(out, rows, pics, maps, gaps, note, past, says=(), face=None):
 
     def save(pic, name):
         buf = io.BytesIO(); pic.save(buf, 'JPEG', quality=88); n = re.sub(r'[^\w-]+', '_', name); made.append(n + (f'_{len(made)}' if n + '.jpg' in made else '') + '.jpg'); (over / made[-1]).write_bytes(buf.getvalue()); return 'data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode()
-
-    if face:
-        data = face['data']
-        if data['review']:
-            body.append('<p class="judge">位置ずれあり。部位の判定は保留してください。</p>')
-        body.append('<h2>目元の比較</h2><p>上が見本、下が候補。輪郭は青が見本、赤が候補、紫が重なりです。</p>')
-        for name, title in [('eyes', '目元'), ('overlay', '半透明と輪郭'), ('brows', '眉の比較'),
-                            ('brow_overlay', '眉の重ね合わせ'), ('face', '見本と候補'),
-                            ('contours', '顔全体の重ね合わせ'), ('regions', '計測範囲')]:
-            if name not in face['images']:
-                continue
-            buf = io.BytesIO()
-            face['images'][name].save(buf, 'PNG')
-            url = 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
-            body.append(f'<details {"open" if name in ("eyes", "overlay") else ""}><summary>{title}</summary>'
-                        f'<img style="width:100%;height:auto" alt="{title}" src="{url}"></details>')
-        body.append('<p>画像を見る側の左右。枠内で明度が95未満の画素数です。髪や瞳も含み、点には加えません。</p>'
-                    '<table><tr><th>範囲</th><th>見本</th><th>候補</th><th>差 (px)</th></tr>')
-        for name, row in data['regions'].items():
-            body.append(f'<tr><td>{row["id"]} {escape(name)}</td><td>{row["ref_dark_px"]}</td>'
-                        f'<td>{row["now_dark_px"]}</td><td>{row["dark_delta_px"]:+}</td></tr>')
-        body.append('</table>')
-        for name, pair in data['brow_profiles'].items():
-            values = ['判別不可' if band is None else f"{band['height']}px（上端 y={band['top']}）"
-                      for band in pair.values()]
-            body.append(f'<p>{escape(name)}付近で瞳の真上にある暗い帯の厚み　見本と候補の順に' +
-                        '、'.join(values) + '。前髪を拾うことがあります。</p>')
-        if data['omitted']:
-            body.append('<p>画面外のため除外　' + escape('、'.join(data['omitted'])) + '</p>')
 
     for r, pic in sorted(zip(rows, pics), key=lambda q: (q[0]['view'], points(q[0]) or 0)):
         if r['view'] != view:

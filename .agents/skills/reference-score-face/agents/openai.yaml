@@ -1,4 +1,4 @@
 interface:
   display_name: "顔の比較・Reference Score"
-  short_description: "原画とVRMの顔を重ね、目頭やアイラインを含む部位ごとに差を確認"
-  default_prompt: "$reference-score-face で原画と3Dの顔を比較し、目元と輪郭の重ね合わせを表示してください。"
+  short_description: "眉や目元などの形と色を部位別に採点し、90点を目標に修正と再評価を行う"
+  default_prompt: "$reference-score-face で顔の評価対象を明記し、部位ごとの点数と重ね合わせから修正の要否と方針を示してください。編集を依頼した場合は90点を目標に修正と再採点を繰り返してください。"
